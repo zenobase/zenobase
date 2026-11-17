@@ -1,24 +1,17 @@
 package io.helidon.extensions.mcp.server;
 
+import io.helidon.json.JsonParser;
 import io.helidon.jsonrpc.core.JsonRpcParams;
-import jakarta.json.JsonValue;
 
 /**
- * Test-only bridge that exposes {@link McpParameters}'s package-private constructor so unit tests can build a
- * parameter tree without standing up the full Helidon MCP transport. Lives in {@code io.helidon.extensions.mcp.server}
- * so it can see the package-private API.
+ * Test-only bridge to {@link McpParameters}'s package-private constructor, so unit tests can build a parameter tree
+ * without standing up the Helidon MCP transport.
  */
 public final class McpParametersTestAccess {
 
-	private final JsonRpcParams params;
-	private final JsonValue root;
+	private McpParametersTestAccess() {}
 
-	public McpParametersTestAccess(JsonRpcParams params, JsonValue root) {
-		this.params = params;
-		this.root = root;
-	}
-
-	public McpParameters build() {
-		return new McpParameters(params, root);
+	public static McpParameters parse(String json) {
+		return new McpParameters(JsonRpcParams.create(JsonParser.create(json).readJsonValue()));
 	}
 }

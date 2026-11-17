@@ -6,21 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.helidon.extensions.mcp.server.McpException;
 import io.helidon.extensions.mcp.server.McpParameters;
 import io.helidon.extensions.mcp.server.McpParametersTestAccess;
-import io.helidon.jsonrpc.core.JsonRpcParams;
-import jakarta.json.Json;
-import jakarta.json.JsonObject;
-import java.io.StringReader;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pinned behavior for {@link ConstraintParser} after the Helidon-MCP rewrite. Verifies op mapping (eq/ne/gt/gte/lt/lte/
- * in/contains), scalar coercion (string/number/bool), array handling for {@code in}, and the error path for malformed
- * input (which surfaces as {@link McpException} with {@code INVALID_PARAMS}).
- *
- * <p>{@code McpParameters} has no public constructor; we build one via reflection on the package-private factory by
- * parsing a JSON object and routing it through {@link JsonRpcParams}. This mirrors how Helidon's MCP dispatcher
- * constructs the {@code arguments()} param tree at runtime.
+ * Pinned behavior for {@link ConstraintParser}: op mapping, scalar coercion, {@code in} arrays, and malformed input
+ * (surfaced as {@link McpException} with {@code INVALID_PARAMS}).
  */
 public class ConstraintParserTest {
 
@@ -135,16 +126,7 @@ public class ConstraintParserTest {
 		assertThat(ConstraintParser.parse(null)).isEmpty();
 	}
 
-	/**
-	 * Wraps a JSON array literal in the same {@link McpParameters} shape Helidon's dispatcher would construct from a
-	 * client request. {@code constraints} is the "value" of the {@code constraints} key under {@code arguments}.
-	 */
 	private static McpParameters constraints(String json) {
-		try (var reader = Json.createReader(new StringReader("{\"constraints\":" + json + "}"))) {
-			JsonObject envelope = reader.readObject();
-			JsonRpcParams params = JsonRpcParams.create(envelope);
-			McpParameters root = new McpParametersTestAccess(params, envelope).build();
-			return root.get("constraints");
-		}
+		return McpParametersTestAccess.parse("{\"constraints\":" + json + "}").get("constraints");
 	}
 }
