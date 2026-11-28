@@ -200,4 +200,26 @@ public class TaskRefresherTest {
 		new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task);
 		verifyNoInteractions(dispatcher);
 	}
+
+	@Test
+	public void testErrorReleasesLock() {
+		String taskType = "test";
+		User user = new User("tester");
+		Bucket bucket = new Bucket();
+		bucket.addRole(user.asIdentity(), Role.OWNER);
+		Task task = new Task(taskType, bucket.getId(), user.asIdentity());
+
+		when(buckets.find(bucket.getId())).thenReturn(bucket);
+		when(registry.exists(taskType)).thenReturn(true);
+		when(registry.find(taskType)).thenReturn(manager);
+		when(manager.execute(task))
+			.thenThrow(new NoClassDefFoundError("javax/xml/bind/DatatypeConverter"))
+			.thenReturn(null);
+
+		TaskRefresher refresher = new TaskRefresher(registry, buckets, dispatcher, new LocalBus());
+		assertThrows(NoClassDefFoundError.class, () -> refresher.refresh(task));
+		refresher.refresh(task);
+
+		verify(manager, times(2)).execute(task);
+	}
 }

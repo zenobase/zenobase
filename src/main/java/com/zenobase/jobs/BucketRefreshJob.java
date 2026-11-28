@@ -63,7 +63,7 @@ public class BucketRefreshJob extends Job {
 						refresher.refresh(task, bucket);
 						counter.incrementAndGet();
 					}
-				} catch (RuntimeException e) {
+				} catch (Throwable e) {
 					if (e instanceof CredentialsException || ExternalServiceErrors.isTransient(e)) {
 						logger.warn(
 							"Couldn't refresh bucket {} for {}: {}",
