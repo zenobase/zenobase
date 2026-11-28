@@ -63,8 +63,6 @@ public class BucketRefreshJob extends Job {
 						refresher.refresh(task, bucket);
 						counter.incrementAndGet();
 					}
-				} catch (VirtualMachineError e) {
-					throw e;
 				} catch (Throwable e) {
 					if (e instanceof CredentialsException || ExternalServiceErrors.isTransient(e)) {
 						logger.warn(

@@ -1,7 +1,6 @@
 package com.zenobase.jobs;
 
 import static com.zenobase.testing.CallbackAnswer.doCallback;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -114,23 +113,5 @@ public class BucketRefreshJobTest {
 		job.run();
 
 		verify(refresher).refresh(healthyTask, healthy);
-	}
-
-	@Test
-	public void testVirtualMachineErrorIsRethrown() {
-		var owner = new User("alice");
-		owner.setQuota(100);
-		var bucket = new Bucket("bucket-1");
-		bucket.addRole(owner.asIdentity(), Role.OWNER);
-		var task = new Task("foo", bucket.getId(), owner.asIdentity());
-
-		doCallback(bucket).when(buckets).find(any(), any());
-		when(users.find(owner.asIdentity())).thenReturn(owner);
-		when(tasks.find(eq(new TaskQuery().bucketEqualTo(bucket.getId())), any(), eq(0), eq(100))).thenReturn(
-			DefaultPartialList.of(List.of(task), 1)
-		);
-		doThrow(new OutOfMemoryError()).when(refresher).refresh(task, bucket);
-
-		assertThrows(OutOfMemoryError.class, job::run);
 	}
 }
