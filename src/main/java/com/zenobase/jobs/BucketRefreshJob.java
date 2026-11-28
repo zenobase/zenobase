@@ -65,7 +65,7 @@ public class BucketRefreshJob extends Job {
 					}
 				} catch (VirtualMachineError e) {
 					throw e;
-				} catch (RuntimeException | Error e) {
+				} catch (Throwable e) {
 					if (e instanceof CredentialsException || ExternalServiceErrors.isTransient(e)) {
 						logger.warn(
 							"Couldn't refresh bucket {} for {}: {}",
