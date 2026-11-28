@@ -9,7 +9,6 @@ import io.helidon.http.Status;
 import io.helidon.webclient.api.DnsAddressLookup;
 import io.helidon.webclient.api.HttpClientResponse;
 import io.helidon.webclient.api.WebClient;
-import io.helidon.webclient.api.WebClientCookieManager;
 import io.helidon.webclient.spi.DnsResolver;
 import io.helidon.webserver.http.ServerRequest;
 import io.helidon.webserver.http.ServerResponse;
@@ -52,25 +51,19 @@ public class OpenGraphController extends ControllerSupport {
 	/** Runs each fetch on its own virtual thread, so the deadline can interrupt it (which closes the socket). */
 	private static final ExecutorService FETCHER = Executors.newVirtualThreadPerTaskExecutor();
 
-	private final DnsResolver resolver;
+	private final WebClient http;
 
 	@Inject
 	public OpenGraphController(AuthorizationContext security, PublicAddressPolicy policy) {
 		super(security);
-		this.resolver = new PublicDnsResolver(policy);
-	}
-
-	/** A client per fetch, so cookies set during one fetch's redirects never reach another's. */
-	private WebClient newClient() {
-		return WebClient.builder()
-			.dnsResolver(resolver)
+		this.http = WebClient.builder()
+			.dnsResolver(new PublicDnsResolver(policy))
 			.shareConnectionCache(false)
 			.connectTimeout(TIMEOUT)
 			.readTimeout(TIMEOUT)
 			.maxRedirects(MAX_REDIRECTS)
 			.keepAlive(false)
 			.mediaTypeParserMode(ParserMode.RELAXED)
-			.cookieManager(WebClientCookieManager.create(cookies -> cookies.automaticStoreEnabled(true)))
 			.build();
 	}
 
@@ -114,7 +107,7 @@ public class OpenGraphController extends ControllerSupport {
 
 	/** Closing the response without reading the rest of the body drops the connection rather than draining it. */
 	private JsonNode fetch(String url) throws IOException {
-		try (HttpClientResponse response = newClient().get(url).request()) {
+		try (HttpClientResponse response = http.get(url).request()) {
 			if (response.status().code() != Status.OK_200.code()) {
 				throw ResponseStatusException.badRequest("Couldn't retrieve resource: " + url);
 			}
