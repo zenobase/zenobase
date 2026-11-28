@@ -70,6 +70,21 @@ public class OpenGraphControllerTest extends ControllerTestSupport {
 			exchange.sendResponseHeaders(302, -1);
 			exchange.close();
 		});
+		server.createContext("/cookie", exchange -> {
+			exchange.getResponseHeaders().set("Set-Cookie", "consent=yes; Path=/");
+			exchange.getResponseHeaders().set("Location", "/consented");
+			exchange.sendResponseHeaders(302, -1);
+			exchange.close();
+		});
+		server.createContext("/consented", exchange -> {
+			String cookie = exchange.getRequestHeaders().getFirst("Cookie");
+			if (cookie == null || !cookie.contains("consent=yes")) {
+				exchange.sendResponseHeaders(403, -1);
+				exchange.close();
+			} else {
+				respond(exchange, "text/html", "<title>Consented</title>");
+			}
+		});
 		server.start();
 	}
 
@@ -224,6 +239,13 @@ public class OpenGraphControllerTest extends ControllerTestSupport {
 			assertThat(result).hasStatus(400);
 		}
 		verify(policy).isAllowed(InetAddress.getByName("169.254.169.254"));
+	}
+
+	@Test
+	public void testCookieAcrossRedirect() {
+		try (Http1ClientResponse result = call(origin + "/cookie")) {
+			assertThat(result).hasStatus(200).asObjectNode().path("title").isEqualTo("Consented");
+		}
 	}
 
 	@Test

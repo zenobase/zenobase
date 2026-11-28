@@ -26,7 +26,7 @@ public class DeleteCredentials extends ClientSupport {
 		for (var credential : find("type:" + type)) {
 			var created = DateTime.parse(credential.path("created").asText());
 			if (created.isBefore(cutoff)) {
-				delete(credential.path("@id").asText(), commit);
+				deleteCredentials(credential.path("@id").asText(), commit);
 			}
 		}
 	}
@@ -47,7 +47,7 @@ public class DeleteCredentials extends ClientSupport {
 		return credentials;
 	}
 
-	private void delete(String credentialsId, boolean commit) throws IOException {
+	private void deleteCredentials(String credentialsId, boolean commit) {
 		var uri = String.format("%s/credentials/%s", host, credentialsId);
 		int status = commit ? delete(uri) : -1;
 		System.out.format("Deleting %s... %s\n", credentialsId, status != -1 ? status : "SKIP");

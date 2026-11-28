@@ -9,6 +9,7 @@ import io.helidon.http.Status;
 import io.helidon.webclient.api.DnsAddressLookup;
 import io.helidon.webclient.api.HttpClientResponse;
 import io.helidon.webclient.api.WebClient;
+import io.helidon.webclient.api.WebClientCookieManager;
 import io.helidon.webclient.spi.DnsResolver;
 import io.helidon.webserver.http.ServerRequest;
 import io.helidon.webserver.http.ServerResponse;
@@ -21,6 +22,7 @@ import java.net.URI;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -30,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 /**
  * Fetches the title of a web page on behalf of signed-in users. Connections are only made to public addresses: the
@@ -49,19 +52,25 @@ public class OpenGraphController extends ControllerSupport {
 	/** Runs each fetch on its own virtual thread, so the deadline can interrupt it (which closes the socket). */
 	private static final ExecutorService FETCHER = Executors.newVirtualThreadPerTaskExecutor();
 
-	private final WebClient http;
+	private final DnsResolver resolver;
 
 	@Inject
 	public OpenGraphController(AuthorizationContext security, PublicAddressPolicy policy) {
 		super(security);
-		this.http = WebClient.builder()
-			.dnsResolver(new PublicDnsResolver(policy))
+		this.resolver = new PublicDnsResolver(policy);
+	}
+
+	/** A client per fetch, so cookies set during one fetch's redirects never reach another's. */
+	private WebClient newClient() {
+		return WebClient.builder()
+			.dnsResolver(resolver)
 			.shareConnectionCache(false)
 			.connectTimeout(TIMEOUT)
 			.readTimeout(TIMEOUT)
 			.maxRedirects(MAX_REDIRECTS)
 			.keepAlive(false)
 			.mediaTypeParserMode(ParserMode.RELAXED)
+			.cookieManager(WebClientCookieManager.create(cookies -> cookies.automaticStoreEnabled(true)))
 			.build();
 	}
 
@@ -78,7 +87,13 @@ public class OpenGraphController extends ControllerSupport {
 		if (!isValid(url)) {
 			throw ResponseStatusException.badRequest("Invalid URL: " + url);
 		}
-		Future<JsonNode> fetch = FETCHER.submit(() -> fetch(url));
+		var logContext = MDC.getCopyOfContextMap();
+		Future<JsonNode> fetch = FETCHER.submit(() -> {
+			if (logContext != null) {
+				MDC.setContextMap(logContext);
+			}
+			return fetch(url);
+		});
 		JsonNode json;
 		try {
 			json = fetch.get(DEADLINE_SECONDS, TimeUnit.SECONDS);
@@ -99,11 +114,11 @@ public class OpenGraphController extends ControllerSupport {
 
 	/** Closing the response without reading the rest of the body drops the connection rather than draining it. */
 	private JsonNode fetch(String url) throws IOException {
-		try (HttpClientResponse response = http.get(url).request()) {
+		try (HttpClientResponse response = newClient().get(url).request()) {
 			if (response.status().code() != Status.OK_200.code()) {
 				throw ResponseStatusException.badRequest("Couldn't retrieve resource: " + url);
 			}
-			if (!response.headers().contentType().map(OpenGraphController::isHtml).orElse(true)) {
+			if (!isHtml(response)) {
 				throw ResponseStatusException.badRequest("Couldn't parse resource: " + url);
 			}
 			byte[] head = response.inputStream().readNBytes(MAX_BYTES);
@@ -117,8 +132,15 @@ public class OpenGraphController extends ControllerSupport {
 		}
 	}
 
-	private static boolean isHtml(HttpMediaType type) {
-		return HTML_TYPES.contains(type.mediaType().text().toLowerCase(Locale.ROOT));
+	/** A missing or unparseable Content-Type counts as HTML. */
+	private static boolean isHtml(HttpClientResponse response) {
+		Optional<HttpMediaType> type;
+		try {
+			type = response.headers().contentType();
+		} catch (IllegalArgumentException e) {
+			return true;
+		}
+		return type.map(t -> HTML_TYPES.contains(t.mediaType().text().toLowerCase(Locale.ROOT))).orElse(true);
 	}
 
 	private static boolean isValid(String url) {

@@ -19,7 +19,7 @@ public class DeleteTasks extends ClientSupport {
 	@Override
 	protected void doRun() throws IOException {
 		for (var task : find("type:" + type)) {
-			delete(task.path("@id").asText(), commit);
+			deleteTask(task.path("@id").asText(), commit);
 		}
 	}
 
@@ -39,7 +39,7 @@ public class DeleteTasks extends ClientSupport {
 		return tasks;
 	}
 
-	private void delete(String taskId, boolean commit) throws IOException {
+	private void deleteTask(String taskId, boolean commit) {
 		var uri = String.format("%s/tasks/%s", host, taskId);
 		int status = commit ? delete(uri) : -1;
 		System.out.format("Deleting %s... %s\n", taskId, status != -1 ? status : "SKIP");
