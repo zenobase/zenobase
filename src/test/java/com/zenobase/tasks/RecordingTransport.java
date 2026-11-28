@@ -4,16 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.helidon.common.uri.UriQuery;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
-import org.apache.hc.core5.http.NameValuePair;
-import org.apache.hc.core5.net.URLEncodedUtils;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
 
@@ -57,7 +55,7 @@ public class RecordingTransport {
 	}
 
 	public static Map<String, String> bodyParams(OAuthRequest request) {
-		return toMap(URLEncodedUtils.parse(request.getBodyContents(), StandardCharsets.UTF_8));
+		return toMap(UriQuery.create(request.getBodyContents()));
 	}
 
 	public static Map<String, String> queryParams(OAuthRequest request) {
@@ -65,15 +63,19 @@ public class RecordingTransport {
 	}
 
 	public static Map<String, String> queryParams(URI uri) {
-		return toMap(URLEncodedUtils.parse(uri, StandardCharsets.UTF_8));
+		return toMap(UriQuery.create(uri));
 	}
 
 	/** Fails on a repeated parameter, which some providers reject or resolve unpredictably. */
-	private static Map<String, String> toMap(List<NameValuePair> params) {
-		return params.stream().collect(
-			Collectors.toMap(NameValuePair::getName, NameValuePair::getValue, (a, b) -> {
+	private static Map<String, String> toMap(UriQuery params) {
+		Map<String, String> map = new HashMap<>();
+		for (String name : params.names()) {
+			List<String> values = params.all(name);
+			if (values.size() > 1) {
 				throw new AssertionError("Repeated parameter: " + params);
-			})
-		);
+			}
+			map.put(name, values.getFirst());
+		}
+		return map;
 	}
 }

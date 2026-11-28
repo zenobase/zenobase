@@ -4,9 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import org.apache.hc.client5.http.classic.methods.HttpDelete;
-import org.apache.hc.client5.http.classic.methods.HttpGet;
-import org.apache.hc.core5.http.ClassicHttpResponse;
 import picocli.CommandLine;
 import picocli.CommandLine.Parameters;
 
@@ -35,16 +32,16 @@ public class DeleteTasks extends ClientSupport {
 
 	private List<JsonNode> find(String query, int offset, int limit) throws IOException {
 		List<JsonNode> tasks = new ArrayList<>();
-		var request = new HttpGet(String.format("%s/tasks/?q=%s&offset=%d&limit=%d", host, query, offset, limit));
-		for (var node : execute(request).path("tasks")) {
+		var uri = String.format("%s/tasks/?q=%s&offset=%d&limit=%d", host, query, offset, limit);
+		for (var node : get(uri).path("tasks")) {
 			tasks.add(node);
 		}
 		return tasks;
 	}
 
 	private void delete(String taskId, boolean commit) throws IOException {
-		var request = new HttpDelete(String.format("%s/tasks/%s", host, taskId));
-		int status = commit ? execute(request, ClassicHttpResponse::getCode) : -1;
+		var uri = String.format("%s/tasks/%s", host, taskId);
+		int status = commit ? delete(uri) : -1;
 		System.out.format("Deleting %s... %s\n", taskId, status != -1 ? status : "SKIP");
 	}
 

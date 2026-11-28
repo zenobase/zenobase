@@ -245,9 +245,8 @@
 
         <!-- HTTP client for scripts and outbound fetches -->
         <dependency>
-            <groupId>org.apache.httpcomponents.client5</groupId>
-            <artifactId>httpclient5-fluent</artifactId>
-            <version>5.6.5</version>
+            <groupId>io.helidon.webclient</groupId>
+            <artifactId>helidon-webclient</artifactId>
         </dependency>
 
         <!-- Test -->

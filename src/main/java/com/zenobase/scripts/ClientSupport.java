@@ -2,15 +2,14 @@ package com.zenobase.scripts;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.helidon.http.HeaderNames;
+import io.helidon.http.Method;
+import io.helidon.webclient.api.HttpClientResponse;
+import io.helidon.webclient.api.WebClient;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
-import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
-import org.apache.hc.client5.http.impl.classic.HttpClients;
-import org.apache.hc.core5.http.ClassicHttpRequest;
-import org.apache.hc.core5.http.io.HttpClientResponseHandler;
-import org.apache.hc.core5.http.io.entity.EntityUtils;
 import picocli.CommandLine.Option;
 
 public abstract class ClientSupport implements Callable<Integer> {
@@ -18,23 +17,31 @@ public abstract class ClientSupport implements Callable<Integer> {
 	private static final Path TOKEN_FILE = Path.of(System.getProperty("user.home"), ".zeno", "token");
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 
-	private final CloseableHttpClient client = HttpClients.createDefault();
+	private final WebClient client = WebClient.create();
 
 	@Option(names = "--host", defaultValue = "https://api.zenobase.com", description = "API host")
 	protected String host;
 
 	private String token;
 
-	protected ObjectNode execute(ClassicHttpRequest request) throws IOException {
-		return execute(
-			request,
-			response -> (ObjectNode) MAPPER.readTree(EntityUtils.toByteArray(response.getEntity()))
-		);
+	protected ObjectNode get(String uri) throws IOException {
+		try (var response = request(Method.GET, uri)) {
+			return (ObjectNode) MAPPER.readTree(response.as(byte[].class));
+		}
 	}
 
-	protected <T> T execute(ClassicHttpRequest request, HttpClientResponseHandler<T> handler) throws IOException {
-		request.setHeader("Authorization", "Bearer " + token);
-		return client.execute(request, handler);
+	protected int delete(String uri) {
+		try (var response = request(Method.DELETE, uri)) {
+			return response.status().code();
+		}
+	}
+
+	private HttpClientResponse request(Method method, String uri) {
+		return client
+			.method(method)
+			.uri(uri)
+			.header(HeaderNames.AUTHORIZATION, "Bearer " + token)
+			.request();
 	}
 
 	@Override
