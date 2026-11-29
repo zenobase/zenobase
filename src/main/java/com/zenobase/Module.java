@@ -40,7 +40,6 @@ import com.zenobase.tasks.demo.DemoTaskManager;
 import com.zenobase.tasks.fitbit.*;
 import com.zenobase.tasks.foursquare.FoursquareCredentialsManager;
 import com.zenobase.tasks.foursquare.FoursquareTaskManager;
-import com.zenobase.tasks.foursquare.FoursquareVenues;
 import com.zenobase.tasks.goodreads.GoodreadsCredentialsManager;
 import com.zenobase.tasks.goodreads.GoodreadsTaskManager;
 import com.zenobase.tasks.google.*;
@@ -140,10 +139,6 @@ class Module extends AbstractModule {
 		bind(QuotaManager.class).in(Singleton.class);
 		bind(Scheduler.class).asEagerSingleton();
 		bind(JvmMetricsEmfTask.class).in(Singleton.class);
-
-		if (isConfigured("foursquare")) {
-			bind(FoursquareVenues.class).in(Singleton.class);
-		}
 	}
 
 	private void bindMcpTools() {
