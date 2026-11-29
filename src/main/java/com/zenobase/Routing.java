@@ -16,6 +16,7 @@ import com.zenobase.mcp.tools.TimelineTool;
 import com.zenobase.services.QuotaException;
 import com.zenobase.tasks.InvalidStatusException;
 import io.helidon.extensions.mcp.server.McpServerConfig;
+import io.helidon.extensions.mcp.server.McpServerFeature;
 import io.helidon.http.HeaderNames;
 import io.helidon.http.HttpException;
 import io.helidon.webserver.http.HttpRouting;
@@ -203,25 +204,27 @@ class Routing {
 		// McpAuthFilter runs first on /mcp paths to enforce Auth0 external-scope tokens, attach the Authorization
 		// to the request context for tools/resources to consume, and surface the RFC 9728 challenge on 401.
 		routing.addFilter(injector.getInstance(McpAuthFilter.class));
-		routing.addFeature(
-			McpServerConfig.builder()
-				.path("/mcp")
-				.name("zenobase")
-				.version("1")
-				.stateless(true)
-				.addTool(injector.getInstance(BucketsTool.class))
-				.addTool(injector.getInstance(SchemaTool.class))
-				.addTool(injector.getInstance(EventsTool.class))
-				.addTool(injector.getInstance(StatsTool.class))
-				.addTool(injector.getInstance(HistogramTool.class))
-				.addTool(injector.getInstance(TimelineTool.class))
-				.addTool(injector.getInstance(TermsTool.class))
-				.addResource(injector.getInstance(BucketResourceProvider.class))
-				.build()
-		);
+		routing.addFeature(mcpServer(injector));
 
 		var protectedResource = injector.getInstance(ProtectedResourceMetadataController.class);
 		routing.get("/.well-known/oauth-protected-resource", protectedResource::get);
+	}
+
+	static McpServerFeature mcpServer(Injector injector) {
+		return McpServerConfig.builder()
+			.path("/mcp")
+			.name("zenobase")
+			.version("1")
+			.stateless(true)
+			.addTool(injector.getInstance(BucketsTool.class))
+			.addTool(injector.getInstance(SchemaTool.class))
+			.addTool(injector.getInstance(EventsTool.class))
+			.addTool(injector.getInstance(StatsTool.class))
+			.addTool(injector.getInstance(HistogramTool.class))
+			.addTool(injector.getInstance(TimelineTool.class))
+			.addTool(injector.getInstance(TermsTool.class))
+			.addResource(injector.getInstance(BucketResourceProvider.class))
+			.build();
 	}
 
 	private static void sendExternalServiceUnavailable(ServerResponse res, Exception e) {
