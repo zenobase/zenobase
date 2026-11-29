@@ -172,13 +172,14 @@ public class Event extends DomainNode {
 	 * @return a message describing the first problem, or null if the event is acceptable
 	 */
 	public @Nullable String validate(@Nullable Event previous) {
-		for (var property : toJson().properties()) {
+		ObjectNode json = toJson();
+		for (var property : json.properties()) {
 			if (!FIELD_NAMES.contains(property.getKey())) {
 				return "unknown field: " + property.getKey();
 			}
 		}
 		for (Field<?> field : FIELDS) {
-			String error = field.validate(toJson(), previous != null ? previous.toJson() : null);
+			String error = field.validate(json, previous != null ? previous.toJson() : null);
 			if (error != null) {
 				return error;
 			}

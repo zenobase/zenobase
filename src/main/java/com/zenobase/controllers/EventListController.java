@@ -213,8 +213,9 @@ public class EventListController extends ControllerSupport {
 		requireNotArchived(bucket);
 		requireNotSuspended(auth);
 		ObjectNode body = body(req);
-		if (body.has(EVENTS.getName())) {
-			List<Event> events = toEvents(auth.getPrincipal(), body.get(EVENTS.getName()));
+		JsonNode eventsNode = body.get(EVENTS.getName());
+		if (eventsNode != null) {
+			List<Event> events = toEvents(auth.getPrincipal(), eventsNode);
 			for (Event event : events) {
 				requireValid(event, null);
 			}
