@@ -234,6 +234,13 @@
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>sesv2</artifactId>
             <version>${aws.sdk.version}</version>
+            <!-- Use the CRT client (aws-crt-client) rather than the default Apache one -->
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache5-client</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- CloudWatch EMF -->
@@ -245,9 +252,8 @@
 
         <!-- HTTP client for scripts and outbound fetches -->
         <dependency>
-            <groupId>org.apache.httpcomponents.client5</groupId>
-            <artifactId>httpclient5-fluent</artifactId>
-            <version>5.6.5</version>
+            <groupId>io.helidon.webclient</groupId>
+            <artifactId>helidon-webclient</artifactId>
         </dependency>
 
         <!-- Test -->

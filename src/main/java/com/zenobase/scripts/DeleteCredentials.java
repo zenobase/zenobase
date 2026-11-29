@@ -4,9 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import org.apache.hc.client5.http.classic.methods.HttpDelete;
-import org.apache.hc.client5.http.classic.methods.HttpGet;
-import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.joda.time.DateTime;
 import picocli.CommandLine;
 import picocli.CommandLine.Parameters;
@@ -29,7 +26,7 @@ public class DeleteCredentials extends ClientSupport {
 		for (var credential : find("type:" + type)) {
 			var created = DateTime.parse(credential.path("created").asText());
 			if (created.isBefore(cutoff)) {
-				delete(credential.path("@id").asText(), commit);
+				deleteCredentials(credential.path("@id").asText(), commit);
 			}
 		}
 	}
@@ -43,16 +40,16 @@ public class DeleteCredentials extends ClientSupport {
 
 	private List<JsonNode> find(String query, int offset, int limit) throws IOException {
 		List<JsonNode> credentials = new ArrayList<>();
-		var request = new HttpGet(String.format("%s/credentials/?q=%s&offset=%d&limit=%d", host, query, offset, limit));
-		for (var node : execute(request).path("items")) {
+		var uri = String.format("%s/credentials/?q=%s&offset=%d&limit=%d", host, query, offset, limit);
+		for (var node : get(uri).path("items")) {
 			credentials.add(node);
 		}
 		return credentials;
 	}
 
-	private void delete(String credentialsId, boolean commit) throws IOException {
-		var request = new HttpDelete(String.format("%s/credentials/%s", host, credentialsId));
-		int status = commit ? execute(request, ClassicHttpResponse::getCode) : -1;
+	private void deleteCredentials(String credentialsId, boolean commit) {
+		var uri = String.format("%s/credentials/%s", host, credentialsId);
+		int status = commit ? delete(uri) : -1;
 		System.out.format("Deleting %s... %s\n", credentialsId, status != -1 ? status : "SKIP");
 	}
 

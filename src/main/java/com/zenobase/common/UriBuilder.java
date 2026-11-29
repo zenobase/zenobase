@@ -1,30 +1,29 @@
 package com.zenobase.common;
 
-import java.net.URISyntaxException;
-import org.apache.hc.core5.net.URIBuilder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 public class UriBuilder {
 
-	private final URIBuilder builder;
+	private final StringBuilder uri;
 
 	public UriBuilder(String uri) {
-		try {
-			builder = new URIBuilder(uri);
-		} catch (URISyntaxException e) {
-			throw new RuntimeException(e);
-		}
+		this.uri = new StringBuilder(uri);
 	}
 
 	public UriBuilder addParameter(String param, String value) {
-		builder.addParameter(param, value);
+		uri.append(uri.indexOf("?") < 0 ? '?' : '&')
+			.append(encode(param))
+			.append('=')
+			.append(encode(value));
 		return this;
 	}
 
 	public String build() {
-		try {
-			return builder.build().toString();
-		} catch (URISyntaxException e) {
-			throw new RuntimeException(e);
-		}
+		return uri.toString();
+	}
+
+	private static String encode(String s) {
+		return URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20").replace("%7E", "~");
 	}
 }

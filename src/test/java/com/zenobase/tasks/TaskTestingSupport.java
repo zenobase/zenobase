@@ -10,11 +10,9 @@ import com.zenobase.models.Identity;
 import com.zenobase.oauth.ExpiringToken;
 import com.zenobase.repositories.CredentialsRepository;
 import com.zenobase.testing.Manual;
+import io.helidon.common.uri.UriQuery;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
-import org.apache.hc.core5.http.NameValuePair;
-import org.apache.hc.core5.net.URLEncodedUtils;
 import org.joda.time.DateTime;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,8 +88,9 @@ public abstract class TaskTestingSupport {
 	private static ObjectNode parseQueryString(String url) {
 		ObjectNode node = Nodes.newObject();
 		URI uri = URI.create(url.replace("/#", "").strip());
-		for (NameValuePair param : URLEncodedUtils.parse(uri, StandardCharsets.UTF_8)) {
-			node.put(param.getName(), param.getValue());
+		UriQuery query = UriQuery.create(uri);
+		for (String name : query.names()) {
+			node.put(name, query.get(name));
 		}
 		return node;
 	}

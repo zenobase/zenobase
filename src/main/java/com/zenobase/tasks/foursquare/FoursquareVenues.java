@@ -8,18 +8,19 @@ import com.google.common.cache.LoadingCache;
 import com.google.common.util.concurrent.RateLimiter;
 import com.zenobase.json.Nodes;
 import com.zenobase.tasks.RateLimiters;
+import io.helidon.webclient.api.HttpClientResponse;
+import io.helidon.webclient.api.WebClient;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import java.time.Duration;
-import org.apache.hc.client5.http.fluent.Request;
-import org.apache.hc.core5.http.ClassicHttpResponse;
-import org.apache.hc.core5.http.io.entity.EntityUtils;
-import org.apache.hc.core5.net.URIBuilder;
-import org.apache.hc.core5.util.Timeout;
 
 public class FoursquareVenues {
 
 	private static final RateLimiter RATE_LIMITER = RateLimiters.create(10);
+	private static final WebClient CLIENT = WebClient.builder()
+		.connectTimeout(Duration.ofSeconds(5))
+		.readTimeout(Duration.ofSeconds(5))
+		.build();
 
 	private final String apiKey;
 	private final String apiSecret;
@@ -32,10 +33,10 @@ public class FoursquareVenues {
 				@Override
 				public FoursquareVenue load(String venueId) {
 					try (var response = request(venueId)) {
-						if (response.getCode() == 400) {
+						if (response.status().code() == 400) {
 							return FoursquareVenue.UNKNOWN;
 						}
-						if (response.getCode() == 502) {
+						if (response.status().code() == 502) {
 							try (var retry = request(venueId)) {
 								return readVenue(venueId, retry);
 							}
@@ -48,14 +49,14 @@ public class FoursquareVenues {
 			}
 		);
 
-	private static FoursquareVenue readVenue(String venueId, ClassicHttpResponse response) throws Exception {
+	private static FoursquareVenue readVenue(String venueId, HttpClientResponse response) throws Exception {
 		Preconditions.checkState(
-			response.getCode() == 200,
+			response.status().code() == 200,
 			"Couldn't find venue <%s>: %s",
 			venueId,
-			response.getCode()
+			response.status().code()
 		);
-		var body = EntityUtils.toString(response.getEntity());
+		var body = response.as(String.class);
 		var json = Nodes.read(body);
 		return parse(json.path("response").path("venue"));
 	}
@@ -73,23 +74,13 @@ public class FoursquareVenues {
 		return cache.getUnchecked(venueId);
 	}
 
-	private ClassicHttpResponse request(String venueId) {
+	private HttpClientResponse request(String venueId) {
 		RATE_LIMITER.acquire();
-		try {
-			String url = new URIBuilder("https://api.foursquare.com/v2/venues/" + venueId)
-				.addParameter("v", "20140206")
-				.addParameter("client_id", apiKey)
-				.addParameter("client_secret", apiSecret)
-				.build()
-				.toString();
-			return (ClassicHttpResponse) Request.get(url)
-				.connectTimeout(Timeout.ofSeconds(5))
-				.responseTimeout(Timeout.ofSeconds(5))
-				.execute()
-				.returnResponse();
-		} catch (Exception e) {
-			throw new RuntimeException(e);
-		}
+		return CLIENT.get("https://api.foursquare.com/v2/venues/" + venueId)
+			.queryParam("v", "20140206")
+			.queryParam("client_id", apiKey)
+			.queryParam("client_secret", apiSecret)
+			.request();
 	}
 
 	private static FoursquareVenue parse(JsonNode node) {
