@@ -111,6 +111,10 @@ public class Event extends DomainNode {
 
 	public static final Schema SCHEMA = buildSchema();
 
+	private static final ImmutableSet<String> FIELD_NAMES = FIELDS.stream()
+		.map(Field::getName)
+		.collect(ImmutableSet.toImmutableSet());
+
 	public Event() {
 		this(Generator.id());
 	}
@@ -168,6 +172,11 @@ public class Event extends DomainNode {
 	 * @return a message describing the first problem, or null if the event is acceptable
 	 */
 	public @Nullable String validate(@Nullable Event previous) {
+		for (var property : toJson().properties()) {
+			if (!FIELD_NAMES.contains(property.getKey())) {
+				return "unknown field: " + property.getKey();
+			}
+		}
 		for (Field<?> field : FIELDS) {
 			String error = field.validate(toJson(), previous != null ? previous.toJson() : null);
 			if (error != null) {

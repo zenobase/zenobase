@@ -113,6 +113,39 @@ public class EventListControllerHttpPostTest extends EventListControllerTestSupp
 	}
 
 	@Test
+	public void testCreateEventsEmpty() {
+		body.putArray(EventListController.EVENTS.getName());
+		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
+		when(buckets.find(bucket.getId())).thenReturn(bucket);
+		try (Http1ClientResponse result = call(bucket, body)) {
+			assertThat(result).hasStatus(204).isEmpty();
+			verifyNoInteractions(dispatcher);
+		}
+	}
+
+	@Test
+	public void testCreateEventsNotArray() {
+		body.putObject(EventListController.EVENTS.getName());
+		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
+		when(buckets.find(bucket.getId())).thenReturn(bucket);
+		try (Http1ClientResponse result = call(bucket, body)) {
+			assertThat(result).hasStatus(400);
+			verifyNoInteractions(dispatcher);
+		}
+	}
+
+	@Test
+	public void testCreateEventUnknownField() {
+		body.put("unknown", 1);
+		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
+		when(buckets.find(bucket.getId())).thenReturn(bucket);
+		try (Http1ClientResponse result = call(bucket, body)) {
+			assertThat(result).hasStatus(400);
+			verifyNoInteractions(dispatcher);
+		}
+	}
+
+	@Test
 	public void testCreateEventBucketNotFound() {
 		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
 		when(buckets.find(bucket.getId())).thenReturn(null);
