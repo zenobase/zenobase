@@ -9,6 +9,7 @@ import com.zenobase.commands.CompoundCommand;
 import com.zenobase.commands.CreateEventsCommand;
 import com.zenobase.commands.UpdateTaskCommand;
 import com.zenobase.common.Urls;
+import com.zenobase.json.Nodes;
 import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
 import com.zenobase.models.Resource;
@@ -122,12 +123,12 @@ public class LastFmTaskManager extends OAuthTaskManager {
 					.url()
 					.substring(resource.url().lastIndexOf('/') + 1);
 				LastFmRequest request = createTrackInfoRequest(mbid);
-				Response response = send(request, credentials);
-				TrackInfoResult result = new TrackInfoResult(parse(response));
+				String body = getBody(send(request, credentials));
+				TrackInfoResult result = new TrackInfoResult(Nodes.read(body));
 				if (result.isSuccess()) {
 					result.get().apply(event);
 				} else if (!result.isNotFound()) {
-					logger.warn("Request for {} failed: {}", Urls.redact(request.getCompleteUrl()), response.getBody());
+					logger.warn("Request for {} failed: {}", Urls.redact(request.getCompleteUrl()), body);
 				}
 			}
 		}
