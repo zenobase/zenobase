@@ -5,6 +5,7 @@ import com.zenobase.mcp.ConsentEnforcer;
 import com.zenobase.mcp.ConsentRequiredException;
 import com.zenobase.mcp.JsonSchemas;
 import com.zenobase.mcp.McpAuth;
+import com.zenobase.mcp.McpErrors;
 import com.zenobase.models.Bucket;
 import com.zenobase.models.Event;
 import com.zenobase.oauth.Authorization;
@@ -59,6 +60,10 @@ public class SchemaTool implements McpTool {
 
 	@Override
 	public McpToolResult tool(McpToolRequest request) {
+		return McpErrors.guard(() -> schema(request));
+	}
+
+	private McpToolResult schema(McpToolRequest request) {
 		Authorization auth = McpAuth.require(request);
 		String bucketId = request
 			.arguments()

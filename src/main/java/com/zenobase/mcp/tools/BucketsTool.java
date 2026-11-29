@@ -2,6 +2,7 @@ package com.zenobase.mcp.tools;
 
 import com.zenobase.mcp.GrantedBuckets;
 import com.zenobase.mcp.McpAuth;
+import com.zenobase.mcp.McpErrors;
 import com.zenobase.models.Bucket;
 import com.zenobase.oauth.Authorization;
 import io.helidon.extensions.mcp.server.McpTool;
@@ -52,6 +53,10 @@ public class BucketsTool implements McpTool {
 
 	@Override
 	public McpToolResult tool(McpToolRequest request) {
+		return McpErrors.guard(() -> list(request));
+	}
+
+	private McpToolResult list(McpToolRequest request) {
 		Authorization auth = McpAuth.require(request);
 		GrantedBuckets.Result result = granted.list(auth);
 		JsonArrayBuilder array = Json.createArrayBuilder();

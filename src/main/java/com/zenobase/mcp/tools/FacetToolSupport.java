@@ -3,6 +3,7 @@ package com.zenobase.mcp.tools;
 import com.zenobase.mcp.ConsentEnforcer;
 import com.zenobase.mcp.ConsentRequiredException;
 import com.zenobase.mcp.McpAuth;
+import com.zenobase.mcp.McpErrors;
 import com.zenobase.models.Bucket;
 import com.zenobase.oauth.Authorization;
 import com.zenobase.repositories.EventRepository;
@@ -43,19 +44,21 @@ abstract class FacetToolSupport implements McpTool {
 		List<String> constraints,
 		Map<String, String> options
 	) {
-		Authorization auth = McpAuth.require(request);
-		try {
-			Bucket bucket = enforcer.requireRead(auth, bucketId);
-			Search search = new EventSearchBuilder()
-				.addConstraints(constraints)
-				.addFacet(new FacetOptions(options))
-				.buildSearch();
-			return McpToolResult.create(events.find(bucket.getId(), search).toString());
-		} catch (ConsentRequiredException e) {
-			return McpToolResult.builder().error(true).addTextContent(e.getMessage()).build();
-		} catch (IllegalArgumentException e) {
-			throw new McpException(JsonRpcError.INVALID_PARAMS, "Invalid query: " + e.getMessage());
-		}
+		return McpErrors.guard(() -> {
+			Authorization auth = McpAuth.require(request);
+			try {
+				Bucket bucket = enforcer.requireRead(auth, bucketId);
+				Search search = new EventSearchBuilder()
+					.addConstraints(constraints)
+					.addFacet(new FacetOptions(options))
+					.buildSearch();
+				return McpToolResult.create(events.find(bucket.getId(), search).toString());
+			} catch (ConsentRequiredException e) {
+				return McpToolResult.builder().error(true).addTextContent(e.getMessage()).build();
+			} catch (IllegalArgumentException e) {
+				throw new McpException(JsonRpcError.INVALID_PARAMS, "Invalid query: " + e.getMessage());
+			}
+		});
 	}
 
 	/** Convenience: pull a required string parameter or throw INVALID_PARAMS. */

@@ -5,6 +5,7 @@ import com.zenobase.mcp.ConsentEnforcer;
 import com.zenobase.mcp.ConsentRequiredException;
 import com.zenobase.mcp.JsonSchemas;
 import com.zenobase.mcp.McpAuth;
+import com.zenobase.mcp.McpErrors;
 import com.zenobase.models.Bucket;
 import com.zenobase.models.Event;
 import com.zenobase.oauth.Authorization;
@@ -72,6 +73,10 @@ public class BucketResourceProvider implements McpResource {
 
 	@Override
 	public McpResourceResult resource(McpResourceRequest request) {
+		return McpErrors.guard(() -> read(request));
+	}
+
+	private McpResourceResult read(McpResourceRequest request) {
 		Authorization auth = McpAuth.require(request);
 		String bucketId = request
 			.parameters()
