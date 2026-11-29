@@ -23,11 +23,13 @@ import com.zenobase.services.LocalBus;
 import com.zenobase.testing.NodeAssert;
 import io.helidon.webclient.http1.Http1ClientResponse;
 import io.helidon.webserver.http.HttpRouting;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,6 +67,7 @@ public class OpenGraphControllerTest extends ControllerTestSupport {
 		server.createContext("/untyped", exchange -> respond(exchange, null, "<title>Untyped</title>"));
 		server.createContext("/large", largeBody("text/html; charset=UTF-8"));
 		server.createContext("/large.png", largeBody("image/png"));
+		server.createContext("/gzip", gzipped("<title>Gzipped</title>"));
 		server.createContext("/redirect", exchange -> {
 			exchange.getResponseHeaders().set("Location", METADATA_URL);
 			exchange.sendResponseHeaders(302, -1);
@@ -103,6 +106,29 @@ public class OpenGraphControllerTest extends ControllerTestSupport {
 			} catch (IOException hungUp) {
 			} finally {
 				largeBodyBytesWritten.complete(written);
+			}
+		};
+	}
+
+	/** Serves a gzipped page, but only to clients that accept gzip. */
+	private static HttpHandler gzipped(String body) throws IOException {
+		var buffer = new ByteArrayOutputStream();
+		try (var gzip = new GZIPOutputStream(buffer)) {
+			gzip.write(body.getBytes());
+		}
+		byte[] bytes = buffer.toByteArray();
+		return exchange -> {
+			String accepted = exchange.getRequestHeaders().getFirst("Accept-Encoding");
+			if (accepted == null || !accepted.contains("gzip")) {
+				exchange.sendResponseHeaders(406, -1);
+				exchange.close();
+				return;
+			}
+			exchange.getResponseHeaders().set("Content-Type", "text/html");
+			exchange.getResponseHeaders().set("Content-Encoding", "gzip");
+			exchange.sendResponseHeaders(200, bytes.length);
+			try (var out = exchange.getResponseBody()) {
+				out.write(bytes);
 			}
 		};
 	}
@@ -157,6 +183,13 @@ public class OpenGraphControllerTest extends ControllerTestSupport {
 			assertThat(result).hasStatus(200).asObjectNode().path("title").isEqualTo("Large");
 		}
 		assertThat(largeBodyBytesWritten.get(5, TimeUnit.SECONDS)).isLessThan(LARGE_BODY_BYTES);
+	}
+
+	@Test
+	public void testGzip() {
+		try (Http1ClientResponse result = call(origin + "/gzip")) {
+			assertThat(result).hasStatus(200).asObjectNode().path("title").isEqualTo("Gzipped");
+		}
 	}
 
 	@Test

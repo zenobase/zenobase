@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.zenobase.io.OpenGraph;
 import com.zenobase.io.PublicAddressPolicy;
 import io.helidon.common.media.type.ParserMode;
+import io.helidon.http.HeaderNames;
 import io.helidon.http.HttpMediaType;
 import io.helidon.http.Status;
 import io.helidon.webclient.api.DnsAddressLookup;
@@ -36,7 +37,8 @@ import org.slf4j.MDC;
 /**
  * Fetches the title of a web page on behalf of signed-in users. Connections are only made to public addresses: the
  * check happens in the DNS resolver, so it applies to every redirect and to the address actually connected to. Only
- * the start of an HTML response is read (the title lives in the head), and the whole exchange has a deadline.
+ * the start of an HTML response is read (the title lives in the head), and the whole exchange has a deadline. The read
+ * cap applies to decompressed bytes.
  */
 public class OpenGraphController extends ControllerSupport {
 
@@ -64,6 +66,7 @@ public class OpenGraphController extends ControllerSupport {
 			.maxRedirects(MAX_REDIRECTS)
 			.keepAlive(false)
 			.mediaTypeParserMode(ParserMode.RELAXED)
+			.addHeader(HeaderNames.ACCEPT_ENCODING, "gzip")
 			.build();
 	}
 

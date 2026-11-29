@@ -71,7 +71,7 @@
             <artifactId>helidon-http-media-jackson</artifactId>
         </dependency>
         <dependency>
-            <!-- Discovered via ServiceLoader: gzips responses when the client sends Accept-Encoding: gzip -->
+            <!-- Discovered via ServiceLoader: gzip for API responses and for WebClient -->
             <groupId>io.helidon.http.encoding</groupId>
             <artifactId>helidon-http-encoding-gzip</artifactId>
             <scope>runtime</scope>
