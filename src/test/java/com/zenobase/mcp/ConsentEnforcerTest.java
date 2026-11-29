@@ -12,6 +12,7 @@ import com.zenobase.models.Role;
 import com.zenobase.oauth.Authorization;
 import com.zenobase.repositories.BucketRepository;
 import com.zenobase.repositories.ExternalClientRepository;
+import io.helidon.extensions.mcp.server.McpException;
 import java.util.List;
 import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
@@ -40,67 +41,44 @@ public class ConsentEnforcerTest {
 	}
 
 	@Test
-	public void testBucketNotFoundRaisesInvalidParams() {
+	public void testBucketNotFoundRaisesInvalidParamsAsJsonRpcError() {
 		when(buckets.find("b1")).thenReturn(null);
 		assertThatThrownBy(() -> enforcer.requireRead(auth, "b1"))
 			.isInstanceOf(McpException.class)
-			.satisfies(e -> assertThat(((McpException) e).getCode()).isEqualTo(McpException.INVALID_PARAMS));
+			.hasMessageContaining("Bucket not found: b1");
 	}
 
 	@Test
-	public void testNoRoleRaisesAccessNotGranted() {
+	public void testNoRoleRaisesConsentRequired() {
 		Bucket bucket = new Bucket("b1");
 		bucket.addRole(new Identity("someone-else"), Role.OWNER);
 		when(buckets.find("b1")).thenReturn(bucket);
 
 		assertThatThrownBy(() -> enforcer.requireRead(auth, "b1"))
-			.isInstanceOf(McpException.class)
-			.satisfies(e -> assertThat(((McpException) e).getCode()).isEqualTo(McpException.ACCESS_NOT_GRANTED))
-			.satisfies(e ->
-				assertThat(((McpException) e).getData().get("consent_url").asText()).isEqualTo(
-					WEB_HOSTNAME + "/#/settings"
-				)
-			);
+			.isInstanceOf(ConsentRequiredException.class)
+			.hasMessageContaining(WEB_HOSTNAME + "/#/settings");
 	}
 
 	@Test
-	public void testClientNotRegisteredRaisesAccessNotGranted() {
+	public void testUngrantedClientRaisesConsentRequired() {
 		Bucket bucket = new Bucket("b1");
 		bucket.addRole(user, Role.OWNER);
 		when(buckets.find("b1")).thenReturn(bucket);
-		when(clients.find(user, client)).thenReturn(null);
+		when(clients.find(user, client)).thenReturn(null, connectedClient());
 
-		assertThatThrownBy(() -> enforcer.requireRead(auth, "b1"))
-			.isInstanceOf(McpException.class)
-			.satisfies(e -> assertThat(((McpException) e).getCode()).isEqualTo(McpException.ACCESS_NOT_GRANTED))
-			.hasMessageContaining("has not been granted");
+		for (int i = 0; i < 2; i++) {
+			assertThatThrownBy(() -> enforcer.requireRead(auth, "b1"))
+				.isInstanceOf(ConsentRequiredException.class)
+				.hasMessageContaining("has not been granted");
+		}
 	}
 
 	@Test
-	public void testBucketNotReadableRaisesAccessNotGranted() {
-		Bucket bucket = new Bucket("b1");
-		bucket.addRole(user, Role.OWNER);
-		when(buckets.find("b1")).thenReturn(bucket);
-		// client is registered but b1 isn't in readable_buckets
-		when(clients.find(user, client)).thenReturn(connectedClient(/* no buckets */));
-
-		assertThatThrownBy(() -> enforcer.requireRead(auth, "b1"))
-			.isInstanceOf(McpException.class)
-			.satisfies(e -> assertThat(((McpException) e).getCode()).isEqualTo(McpException.ACCESS_NOT_GRANTED))
-			.hasMessageContaining("has not been granted");
-	}
-
-	@Test
-	public void testTokenWithoutClientRaisesAccessNotGranted() {
+	public void testTokenWithoutClientRaisesConsentRequired() {
 		Authorization authWithoutClient = new Authorization(user, null, "external");
-		assertThatThrownBy(() -> enforcer.requireRead(authWithoutClient, "b1"))
-			.isInstanceOf(McpException.class)
-			.satisfies(e -> assertThat(((McpException) e).getCode()).isEqualTo(McpException.ACCESS_NOT_GRANTED));
-	}
-
-	@Test
-	public void testConsentUrl() {
-		assertThat(enforcer.consentUrl()).isEqualTo(WEB_HOSTNAME + "/#/settings");
+		assertThatThrownBy(() -> enforcer.requireRead(authWithoutClient, "b1")).isInstanceOf(
+			ConsentRequiredException.class
+		);
 	}
 
 	private ExternalClient connectedClient(String... readableBuckets) {

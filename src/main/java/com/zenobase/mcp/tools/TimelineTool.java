@@ -1,18 +1,36 @@
 package com.zenobase.mcp.tools;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import static com.zenobase.mcp.McpArgs.optString;
+import static com.zenobase.mcp.McpArgs.requireString;
+
 import com.zenobase.mcp.ConsentEnforcer;
-import com.zenobase.oauth.Authorization;
 import com.zenobase.repositories.EventRepository;
 import com.zenobase.search.facets.TimelineFacet;
+import io.helidon.extensions.mcp.server.McpParameters;
+import io.helidon.extensions.mcp.server.McpToolRequest;
+import io.helidon.extensions.mcp.server.McpToolResult;
 import jakarta.inject.Inject;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /** Time-bucketed counts (and optional sums) over a date range. */
 public class TimelineTool extends FacetToolSupport {
+
+	private static final String SCHEMA = ToolSchemas.bucketIdAnd(
+		List.of(),
+		Map.entry(
+			"interval",
+			ToolSchemas.stringPropertyWithEnum(
+				"Time bucket size. Defaults to month.",
+				"hour",
+				"day",
+				"week",
+				"month",
+				"quarter",
+				"year"
+			)
+		)
+	);
 
 	@Inject
 	public TimelineTool(EventRepository events, ConsentEnforcer enforcer) {
@@ -30,32 +48,15 @@ public class TimelineTool extends FacetToolSupport {
 	}
 
 	@Override
-	public ObjectNode inputSchema() {
-		Map<String, ObjectNode> extra = new LinkedHashMap<>();
-		extra.put(
-			"interval",
-			ToolSchemas.enumProperty(
-				"Time bucket size. Defaults to month.",
-				"hour",
-				"day",
-				"week",
-				"month",
-				"quarter",
-				"year"
-			)
-		);
-		return ToolSchemas.bucketIdAnd(extra);
+	public String schema() {
+		return SCHEMA;
 	}
 
 	@Override
-	public JsonNode call(Authorization auth, JsonNode args) {
-		String bucketId = ToolArgs.requireString(args, "bucket_id");
-		String interval = ToolArgs.optString(args, "interval", "month");
-		List<String> constraints = ConstraintParser.parse(args != null ? args.get("constraints") : null);
-		Map<String, String> options = new LinkedHashMap<>();
-		options.put("id", "timeline");
-		options.put("type", TimelineFacet.TYPE);
-		options.put("interval", interval);
-		return runFacet(auth, bucketId, constraints, options);
+	public McpToolResult tool(McpToolRequest request) {
+		McpParameters args = request.arguments();
+		String bucketId = requireString(args, "bucket_id");
+		String interval = optString(args, "interval", "month");
+		return runFacet(request, bucketId, TimelineFacet.TYPE, Map.of("interval", interval));
 	}
 }

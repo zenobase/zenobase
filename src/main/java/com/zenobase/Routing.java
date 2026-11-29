@@ -3,15 +3,27 @@ package com.zenobase;
 import com.google.inject.Injector;
 import com.zenobase.controllers.*;
 import com.zenobase.filters.*;
-import com.zenobase.mcp.McpController;
+import com.zenobase.mcp.McpAuthFilter;
+import com.zenobase.mcp.McpErrors;
 import com.zenobase.mcp.ProtectedResourceMetadataController;
+import com.zenobase.mcp.resources.BucketResourceProvider;
+import com.zenobase.mcp.tools.BucketsTool;
+import com.zenobase.mcp.tools.EventsTool;
+import com.zenobase.mcp.tools.HistogramTool;
+import com.zenobase.mcp.tools.SchemaTool;
+import com.zenobase.mcp.tools.StatsTool;
+import com.zenobase.mcp.tools.TermsTool;
+import com.zenobase.mcp.tools.TimelineTool;
 import com.zenobase.services.QuotaException;
 import com.zenobase.tasks.InvalidStatusException;
+import io.helidon.extensions.mcp.server.McpServerConfig;
+import io.helidon.extensions.mcp.server.McpServerFeature;
 import io.helidon.http.HeaderNames;
 import io.helidon.http.HttpException;
 import io.helidon.webserver.http.HttpRouting;
 import io.helidon.webserver.http.ServerResponse;
 import io.sentry.Sentry;
+import java.util.stream.Stream;
 import org.opensearch.client.opensearch._types.OpenSearchException;
 import org.scribe.exceptions.OAuthConnectionException;
 import org.slf4j.Logger;
@@ -191,12 +203,41 @@ class Routing {
 		routing.delete("/users/{userId}/external-clients/{+clientId}", externalClients::revoke);
 
 		// MCP
-		var mcp = injector.getInstance(McpController.class);
-		routing.get("/mcp", mcp::get);
-		routing.post("/mcp", mcp::post);
+		routing.addFilter(injector.getInstance(McpAuthFilter.class));
+		routing.addFeature(mcpServer(injector));
 
 		var protectedResource = injector.getInstance(ProtectedResourceMetadataController.class);
 		routing.get("/.well-known/oauth-protected-resource", protectedResource::get);
+	}
+
+	static McpServerFeature mcpServer(Injector injector) {
+		return McpServerConfig.builder()
+			.path("/mcp")
+			.name("zenobase")
+			.version("1")
+			.instructions(
+				"Zenobase is the user's personal data tracker. Call the `buckets` tool first to see what data the user " +
+					"has granted you access to. If `buckets` returns an empty list with a `_meta.consent_url`, tell the " +
+					"user they need to grant bucket access at that URL (the \"Access you've granted others\" section of " +
+					"Settings) before you can read any data. When the user asks about specific data, use the appropriate " +
+					"tool (events/histogram/stats/terms/timeline) with a bucket_id from the `buckets` listing."
+			)
+			.stateless(true)
+			.tools(
+				Stream.of(
+					BucketsTool.class,
+					SchemaTool.class,
+					EventsTool.class,
+					StatsTool.class,
+					HistogramTool.class,
+					TimelineTool.class,
+					TermsTool.class
+				)
+					.map(type -> McpErrors.guarded(injector.getInstance(type)))
+					.toList()
+			)
+			.addResource(McpErrors.guarded(injector.getInstance(BucketResourceProvider.class)))
+			.build();
 	}
 
 	private static void sendExternalServiceUnavailable(ServerResponse res, Exception e) {

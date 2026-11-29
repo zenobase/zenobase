@@ -1,29 +1,24 @@
 package com.zenobase.mcp.tools;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.zenobase.json.JsonSchema;
-import com.zenobase.json.Nodes;
 import com.zenobase.mcp.ConsentEnforcer;
+import com.zenobase.mcp.JsonSchemas;
+import com.zenobase.mcp.McpArgs;
+import com.zenobase.mcp.McpAuth;
 import com.zenobase.models.Bucket;
-import com.zenobase.models.Event;
-import com.zenobase.oauth.Authorization;
 import com.zenobase.repositories.EventRepository;
+import io.helidon.extensions.mcp.server.McpTool;
+import io.helidon.extensions.mcp.server.McpToolRequest;
+import io.helidon.extensions.mcp.server.McpToolResult;
 import jakarta.inject.Inject;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import jakarta.json.JsonObject;
 
 /**
- * Returns the inferred field schema for a single bucket, including synthesized sub-fields like
- * {@code timestamp.hour_of_day} and {@code timestamp.day_of_week}. Same payload as the existing
- * {@code resources/read zenobase://bucket/{id}} call — exists as a tool because Claude (and other LLM MCP surfaces)
- * don't autonomously fetch resources, only tools. Without this, the model has no way to discover what fields it can
- * filter on when building queries for {@code events}/{@code histogram}/{@code stats}/{@code terms}/{@code timeline}.
- *
- * <p>Same consent boundary as the other read tools: delegates to {@link ConsentEnforcer#requireRead} which throws if
- * the calling client hasn't been granted access to this bucket.
+ * A bucket's field schema, including synthesized {@code timestamp.*} sub-fields. Same payload as the
+ * {@code zenobase://bucket/{id}} resource; a tool because LLM clients don't fetch resources on their own.
  */
 public class SchemaTool implements McpTool {
+
+	private static final String SCHEMA = ToolSchemas.bucketIdOnly();
 
 	private final EventRepository events;
 	private final ConsentEnforcer enforcer;
@@ -51,47 +46,15 @@ public class SchemaTool implements McpTool {
 	}
 
 	@Override
-	public ObjectNode inputSchema() {
-		Map<String, ObjectNode> extra = new LinkedHashMap<>();
-		return bucketIdOnly(extra);
+	public String schema() {
+		return SCHEMA;
 	}
 
 	@Override
-	public JsonNode call(Authorization auth, JsonNode args) {
-		String bucketId = ToolArgs.requireString(args, "bucket_id");
-		Bucket bucket = enforcer.requireRead(auth, bucketId);
-		ObjectNode payload = Nodes.newObject();
-		payload.put("id", bucket.getId());
-		if (bucket.getLabel() != null) {
-			payload.put("label", bucket.getLabel());
-		}
-		if (bucket.getDescription() != null) {
-			payload.put("description", bucket.getDescription());
-		}
-		if (bucket.isArchived()) {
-			payload.put("archived", true);
-		}
-		payload.set("schema", JsonSchema.forFields(events.fields(bucket.getId()), Event.READ_ONLY_FIELDS).toJson());
-		return payload;
-	}
-
-	/**
-	 * Like {@link ToolSchemas#bucketIdAnd} but without the constraints array (this tool only takes a bucket_id).
-	 */
-	private static ObjectNode bucketIdOnly(Map<String, ObjectNode> extra) {
-		ObjectNode schema = Nodes.newObject();
-		schema.put("type", "object");
-		ObjectNode properties = schema.putObject("properties");
-		properties.set(
-			"bucket_id",
-			ToolSchemas.stringProperty(
-				"ID of the bucket whose schema to return (the {id} from a zenobase://bucket/{id} URI)."
-			)
-		);
-		for (Map.Entry<String, ObjectNode> entry : extra.entrySet()) {
-			properties.set(entry.getKey(), entry.getValue());
-		}
-		schema.putArray("required").add("bucket_id");
-		return schema;
+	public McpToolResult tool(McpToolRequest request) {
+		String bucketId = McpArgs.requireString(request.arguments(), "bucket_id");
+		Bucket bucket = enforcer.requireRead(McpAuth.require(request), bucketId);
+		JsonObject payload = BucketsTool.toJson(bucket).add("schema", JsonSchemas.forBucket(events, bucket)).build();
+		return McpToolResult.create(payload.toString());
 	}
 }

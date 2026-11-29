@@ -1,18 +1,24 @@
 package com.zenobase.mcp.tools;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import static com.zenobase.mcp.McpArgs.requireString;
+
 import com.zenobase.mcp.ConsentEnforcer;
-import com.zenobase.oauth.Authorization;
 import com.zenobase.repositories.EventRepository;
 import com.zenobase.search.facets.StatsFacet;
+import io.helidon.extensions.mcp.server.McpParameters;
+import io.helidon.extensions.mcp.server.McpToolRequest;
+import io.helidon.extensions.mcp.server.McpToolResult;
 import jakarta.inject.Inject;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /** Extended statistics (count, min, max, sum, avg, stdev) for one numeric field in a bucket. */
 public class StatsTool extends FacetToolSupport {
+
+	private static final String SCHEMA = ToolSchemas.bucketIdAnd(
+		List.of("field"),
+		Map.entry("field", ToolSchemas.stringProperty("Name of the numeric field to aggregate."))
+	);
 
 	@Inject
 	public StatsTool(EventRepository events, ConsentEnforcer enforcer) {
@@ -30,21 +36,15 @@ public class StatsTool extends FacetToolSupport {
 	}
 
 	@Override
-	public ObjectNode inputSchema() {
-		Map<String, ObjectNode> extra = new LinkedHashMap<>();
-		extra.put("field", ToolSchemas.stringProperty("Name of the numeric field to aggregate."));
-		return ToolSchemas.bucketIdAnd(extra, "field");
+	public String schema() {
+		return SCHEMA;
 	}
 
 	@Override
-	public JsonNode call(Authorization auth, JsonNode args) {
-		String bucketId = ToolArgs.requireString(args, "bucket_id");
-		String field = ToolArgs.requireString(args, "field");
-		List<String> constraints = ConstraintParser.parse(args != null ? args.get("constraints") : null);
-		Map<String, String> options = new LinkedHashMap<>();
-		options.put("id", "stats");
-		options.put("type", StatsFacet.TYPE);
-		options.put("field", field);
-		return runFacet(auth, bucketId, constraints, options);
+	public McpToolResult tool(McpToolRequest request) {
+		McpParameters args = request.arguments();
+		String bucketId = requireString(args, "bucket_id");
+		String field = requireString(args, "field");
+		return runFacet(request, bucketId, StatsFacet.TYPE, Map.of("field", field));
 	}
 }
