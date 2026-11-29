@@ -37,8 +37,8 @@ import org.slf4j.MDC;
 /**
  * Fetches the title of a web page on behalf of signed-in users. Connections are only made to public addresses: the
  * check happens in the DNS resolver, so it applies to every redirect and to the address actually connected to. Only
- * the start of an HTML response is read (the title lives in the head), and the whole exchange has a deadline. Responses
- * may be gzipped; the read cap applies to the decompressed bytes.
+ * the start of an HTML response is read (the title lives in the head), and the whole exchange has a deadline. The read
+ * cap applies to decompressed bytes.
  */
 public class OpenGraphController extends ControllerSupport {
 

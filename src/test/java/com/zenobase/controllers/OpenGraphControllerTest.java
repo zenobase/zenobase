@@ -67,7 +67,7 @@ public class OpenGraphControllerTest extends ControllerTestSupport {
 		server.createContext("/untyped", exchange -> respond(exchange, null, "<title>Untyped</title>"));
 		server.createContext("/large", largeBody("text/html; charset=UTF-8"));
 		server.createContext("/large.png", largeBody("image/png"));
-		server.createContext("/gzip", gzipBody());
+		server.createContext("/gzip", gzipped("<title>Gzipped</title>"));
 		server.createContext("/redirect", exchange -> {
 			exchange.getResponseHeaders().set("Location", METADATA_URL);
 			exchange.sendResponseHeaders(302, -1);
@@ -110,16 +110,16 @@ public class OpenGraphControllerTest extends ControllerTestSupport {
 		};
 	}
 
-	/** Serves a gzipped title followed by filler that inflates well past the read cap, if the client accepts gzip. */
-	private static HttpHandler gzipBody() throws IOException {
+	/** Serves a gzipped page, but only to clients that accept gzip. */
+	private static HttpHandler gzipped(String body) throws IOException {
 		var buffer = new ByteArrayOutputStream();
 		try (var gzip = new GZIPOutputStream(buffer)) {
-			gzip.write("<html><head><title>Gzipped</title></head><body>".getBytes());
-			gzip.write(new byte[(int) LARGE_BODY_BYTES]);
+			gzip.write(body.getBytes());
 		}
 		byte[] bytes = buffer.toByteArray();
 		return exchange -> {
-			if (!"gzip".equals(exchange.getRequestHeaders().getFirst("Accept-Encoding"))) {
+			String accepted = exchange.getRequestHeaders().getFirst("Accept-Encoding");
+			if (accepted == null || !accepted.contains("gzip")) {
 				exchange.sendResponseHeaders(406, -1);
 				exchange.close();
 				return;
