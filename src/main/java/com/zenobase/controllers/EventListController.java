@@ -1,5 +1,6 @@
 package com.zenobase.controllers;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.common.base.MoreObjects;
@@ -212,14 +213,16 @@ public class EventListController extends ControllerSupport {
 		requireNotArchived(bucket);
 		requireNotSuspended(auth);
 		ObjectNode body = body(req);
-		var nodes = EVENTS.getValues(body);
-		if (!nodes.isEmpty()) {
-			List<Event> events = toEvents(auth.getPrincipal(), nodes);
+		JsonNode eventsNode = body.get(EVENTS.getName());
+		if (eventsNode != null) {
+			List<Event> events = toEvents(auth.getPrincipal(), eventsNode);
 			for (Event event : events) {
 				requireValid(event, null);
 			}
-			String commandId = dispatcher.dispatch(new CreateEventsCommand(auth.getPrincipal(), bucketId, events));
-			setHeader(res, COMMAND_ID, commandId);
+			if (!events.isEmpty()) {
+				String commandId = dispatcher.dispatch(new CreateEventsCommand(auth.getPrincipal(), bucketId, events));
+				setHeader(res, COMMAND_ID, commandId);
+			}
 			sendNoContent(res);
 		} else {
 			Event event = toEvent(auth.getPrincipal(), body);
@@ -232,10 +235,16 @@ public class EventListController extends ControllerSupport {
 		}
 	}
 
-	private static List<Event> toEvents(Identity principal, List<ObjectNode> nodes) {
+	private static List<Event> toEvents(Identity principal, JsonNode nodes) {
+		if (!nodes.isArray()) {
+			throw ResponseStatusException.badRequest("expected an array of events");
+		}
 		List<Event> events = new ArrayList<>(nodes.size());
-		for (ObjectNode node : nodes) {
-			events.add(toEvent(principal, node));
+		for (JsonNode node : nodes) {
+			if (!(node instanceof ObjectNode object)) {
+				throw ResponseStatusException.badRequest("expected an array of events");
+			}
+			events.add(toEvent(principal, object));
 		}
 		return events;
 	}

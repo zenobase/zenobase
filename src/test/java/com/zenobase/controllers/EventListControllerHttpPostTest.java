@@ -22,6 +22,8 @@ import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 public class EventListControllerHttpPostTest extends EventListControllerTestSupport {
@@ -107,6 +109,28 @@ public class EventListControllerHttpPostTest extends EventListControllerTestSupp
 		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
 		when(buckets.find(bucket.getId())).thenReturn(bucket);
 		try (Http1ClientResponse result = call(bucket, body)) {
+			assertThat(result).hasStatus(400);
+			verifyNoInteractions(dispatcher);
+		}
+	}
+
+	@Test
+	public void testCreateEventsEmpty() {
+		body.putArray(EventListController.EVENTS.getName());
+		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
+		when(buckets.find(bucket.getId())).thenReturn(bucket);
+		try (Http1ClientResponse result = call(bucket, body)) {
+			assertThat(result).hasStatus(204).isEmpty();
+			verifyNoInteractions(dispatcher);
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "{\"events\":{}}", "{\"events\":[1]}", "{\"unknown\":1}" })
+	public void testCreateEventsMalformed(String json) {
+		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
+		when(buckets.find(bucket.getId())).thenReturn(bucket);
+		try (Http1ClientResponse result = call(bucket, Nodes.readObject(json))) {
 			assertThat(result).hasStatus(400);
 			verifyNoInteractions(dispatcher);
 		}
