@@ -21,14 +21,6 @@ import com.zenobase.mcp.ConsentEnforcer;
 import com.zenobase.mcp.GrantedBuckets;
 import com.zenobase.mcp.McpAuthFilter;
 import com.zenobase.mcp.ProtectedResourceMetadataController;
-import com.zenobase.mcp.resources.BucketResourceProvider;
-import com.zenobase.mcp.tools.BucketsTool;
-import com.zenobase.mcp.tools.EventsTool;
-import com.zenobase.mcp.tools.HistogramTool;
-import com.zenobase.mcp.tools.SchemaTool;
-import com.zenobase.mcp.tools.StatsTool;
-import com.zenobase.mcp.tools.TermsTool;
-import com.zenobase.mcp.tools.TimelineTool;
 import com.zenobase.metrics.JvmMetricsEmfTask;
 import com.zenobase.repositories.*;
 import com.zenobase.services.*;
@@ -138,15 +130,7 @@ class Module extends AbstractModule {
 	private void bindMcp() {
 		bind(ConsentEnforcer.class).in(Singleton.class);
 		bind(GrantedBuckets.class).in(Singleton.class);
-		bind(BucketResourceProvider.class).in(Singleton.class);
 		bind(McpAuthFilter.class).in(Singleton.class);
-		bind(BucketsTool.class).in(Singleton.class);
-		bind(SchemaTool.class).in(Singleton.class);
-		bind(EventsTool.class).in(Singleton.class);
-		bind(StatsTool.class).in(Singleton.class);
-		bind(HistogramTool.class).in(Singleton.class);
-		bind(TimelineTool.class).in(Singleton.class);
-		bind(TermsTool.class).in(Singleton.class);
 	}
 
 	private void bindCommandParsers() {

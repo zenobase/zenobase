@@ -4,6 +4,7 @@ import com.google.inject.Injector;
 import com.zenobase.controllers.*;
 import com.zenobase.filters.*;
 import com.zenobase.mcp.McpAuthFilter;
+import com.zenobase.mcp.McpErrors;
 import com.zenobase.mcp.ProtectedResourceMetadataController;
 import com.zenobase.mcp.resources.BucketResourceProvider;
 import com.zenobase.mcp.tools.BucketsTool;
@@ -22,6 +23,7 @@ import io.helidon.http.HttpException;
 import io.helidon.webserver.http.HttpRouting;
 import io.helidon.webserver.http.ServerResponse;
 import io.sentry.Sentry;
+import java.util.stream.Stream;
 import org.opensearch.client.opensearch._types.OpenSearchException;
 import org.scribe.exceptions.OAuthConnectionException;
 import org.slf4j.Logger;
@@ -200,9 +202,7 @@ class Routing {
 		routing.put("/users/{userId}/external-clients/{+clientId}", externalClients::put);
 		routing.delete("/users/{userId}/external-clients/{+clientId}", externalClients::revoke);
 
-		// MCP — Helidon's McpServerFeature handles JSON-RPC envelope, dispatch, capabilities, notifications.
-		// McpAuthFilter runs first on /mcp paths to enforce Auth0 external-scope tokens, attach the Authorization
-		// to the request context for tools/resources to consume, and surface the RFC 9728 challenge on 401.
+		// MCP
 		routing.addFilter(injector.getInstance(McpAuthFilter.class));
 		routing.addFeature(mcpServer(injector));
 
@@ -223,14 +223,20 @@ class Routing {
 					"tool (events/histogram/stats/terms/timeline) with a bucket_id from the `buckets` listing."
 			)
 			.stateless(true)
-			.addTool(injector.getInstance(BucketsTool.class))
-			.addTool(injector.getInstance(SchemaTool.class))
-			.addTool(injector.getInstance(EventsTool.class))
-			.addTool(injector.getInstance(StatsTool.class))
-			.addTool(injector.getInstance(HistogramTool.class))
-			.addTool(injector.getInstance(TimelineTool.class))
-			.addTool(injector.getInstance(TermsTool.class))
-			.addResource(injector.getInstance(BucketResourceProvider.class))
+			.tools(
+				Stream.of(
+					BucketsTool.class,
+					SchemaTool.class,
+					EventsTool.class,
+					StatsTool.class,
+					HistogramTool.class,
+					TimelineTool.class,
+					TermsTool.class
+				)
+					.map(type -> McpErrors.guarded(injector.getInstance(type)))
+					.toList()
+			)
+			.addResource(McpErrors.guarded(injector.getInstance(BucketResourceProvider.class)))
 			.build();
 	}
 

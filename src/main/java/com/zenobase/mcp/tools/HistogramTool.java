@@ -1,18 +1,25 @@
 package com.zenobase.mcp.tools;
 
+import static com.zenobase.mcp.McpArgs.requireString;
+
 import com.zenobase.mcp.ConsentEnforcer;
 import com.zenobase.repositories.EventRepository;
 import com.zenobase.search.facets.HistogramFacet;
+import io.helidon.extensions.mcp.server.McpParameters;
 import io.helidon.extensions.mcp.server.McpToolRequest;
 import io.helidon.extensions.mcp.server.McpToolResult;
 import jakarta.inject.Inject;
-import jakarta.json.JsonObject;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /** Numeric histogram (bucket counts) for one numeric field in a bucket. */
 public class HistogramTool extends FacetToolSupport {
+
+	private static final String SCHEMA = ToolSchemas.bucketIdAnd(
+		List.of("field", "interval"),
+		Map.entry("field", ToolSchemas.stringProperty("Numeric field to bin on.")),
+		Map.entry("interval", ToolSchemas.stringProperty("Bin width (as a number, e.g. \"10\")."))
+	);
 
 	@Inject
 	public HistogramTool(EventRepository events, ConsentEnforcer enforcer) {
@@ -31,23 +38,15 @@ public class HistogramTool extends FacetToolSupport {
 
 	@Override
 	public String schema() {
-		Map<String, JsonObject> extras = new LinkedHashMap<>();
-		extras.put("field", ToolSchemas.stringProperty("Numeric field to bin on."));
-		extras.put("interval", ToolSchemas.stringProperty("Bin width (as a number, e.g. \"10\")."));
-		return ToolSchemas.bucketIdAnd(extras, "field", "interval");
+		return SCHEMA;
 	}
 
 	@Override
 	public McpToolResult tool(McpToolRequest request) {
-		String bucketId = requireString(request, "bucket_id");
-		String field = requireString(request, "field");
-		String interval = requireString(request, "interval");
-		List<String> constraints = ConstraintParser.parse(request.arguments().get("constraints"));
-		Map<String, String> options = new LinkedHashMap<>();
-		options.put("id", "histogram");
-		options.put("type", HistogramFacet.TYPE);
-		options.put("field", field);
-		options.put("interval", interval);
-		return runFacet(request, bucketId, constraints, options);
+		McpParameters args = request.arguments();
+		String bucketId = requireString(args, "bucket_id");
+		String field = requireString(args, "field");
+		String interval = requireString(args, "interval");
+		return runFacet(request, bucketId, HistogramFacet.TYPE, Map.of("field", field, "interval", interval));
 	}
 }

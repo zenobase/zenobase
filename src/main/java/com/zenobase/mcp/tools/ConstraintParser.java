@@ -20,12 +20,12 @@ public final class ConstraintParser {
 
 	/**
 	 * Parses the {@code constraints} entry of an MCP tool's arguments and returns the corresponding list of expression
-	 * strings. Missing / null arguments map to an empty list. Unknown ops or malformed entries raise an
+	 * strings. A missing argument maps to an empty list. Unknown ops or malformed entries raise an
 	 * {@link McpException} with {@link JsonRpcError#INVALID_PARAMS} so the LLM can self-correct.
 	 */
 	public static List<String> parse(McpParameters constraints) {
 		List<String> expressions = new ArrayList<>();
-		if (constraints == null || constraints.isEmpty()) {
+		if (constraints.isEmpty()) {
 			return expressions;
 		}
 		List<McpParameters> entries;
@@ -94,14 +94,7 @@ public final class ConstraintParser {
 		if (items.isEmpty()) {
 			throw new McpException(JsonRpcError.INVALID_PARAMS, "'in' op requires a non-empty array value");
 		}
-		StringBuilder sb = new StringBuilder();
-		for (McpParameters element : items) {
-			if (sb.length() > 0) {
-				sb.append(" OR ");
-			}
-			sb.append(scalar(element));
-		}
-		return sb.toString();
+		return String.join(" OR ", items.stream().map(ConstraintParser::scalar).toList());
 	}
 
 	private static String requireString(McpParameters params, String key) {

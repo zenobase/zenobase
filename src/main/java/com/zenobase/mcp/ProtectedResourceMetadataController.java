@@ -23,9 +23,7 @@ import org.slf4j.LoggerFactory;
  * two strings look superficially similar. The audience that tokens carry (and that our validator checks against)
  * is a separate concern, configured per-tenant in Auth0 and exposed by {@link Auth0TokenValidator#externalAudience()}.
  *
- * <p>Helidon MCP doesn't generate this endpoint — it expects clients to fetch OIDC discovery metadata directly from
- * the issuer instead. We keep this controller because zenobase's MCP discovery flow (used by Claude's connector
- * registration) advertises {@code resource_metadata} explicitly rather than relying on OIDC discovery.
+ * <p>Helidon MCP doesn't serve this; {@link McpAuthFilter}'s 401 challenge points clients here.
  */
 public class ProtectedResourceMetadataController {
 

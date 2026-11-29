@@ -1,18 +1,24 @@
 package com.zenobase.mcp.tools;
 
+import static com.zenobase.mcp.McpArgs.requireString;
+
 import com.zenobase.mcp.ConsentEnforcer;
 import com.zenobase.repositories.EventRepository;
 import com.zenobase.search.facets.StatsFacet;
+import io.helidon.extensions.mcp.server.McpParameters;
 import io.helidon.extensions.mcp.server.McpToolRequest;
 import io.helidon.extensions.mcp.server.McpToolResult;
 import jakarta.inject.Inject;
-import jakarta.json.JsonObject;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /** Extended statistics (count, min, max, sum, avg, stdev) for one numeric field in a bucket. */
 public class StatsTool extends FacetToolSupport {
+
+	private static final String SCHEMA = ToolSchemas.bucketIdAnd(
+		List.of("field"),
+		Map.entry("field", ToolSchemas.stringProperty("Name of the numeric field to aggregate."))
+	);
 
 	@Inject
 	public StatsTool(EventRepository events, ConsentEnforcer enforcer) {
@@ -31,20 +37,14 @@ public class StatsTool extends FacetToolSupport {
 
 	@Override
 	public String schema() {
-		Map<String, JsonObject> extras = new LinkedHashMap<>();
-		extras.put("field", ToolSchemas.stringProperty("Name of the numeric field to aggregate."));
-		return ToolSchemas.bucketIdAnd(extras, "field");
+		return SCHEMA;
 	}
 
 	@Override
 	public McpToolResult tool(McpToolRequest request) {
-		String bucketId = requireString(request, "bucket_id");
-		String field = requireString(request, "field");
-		List<String> constraints = ConstraintParser.parse(request.arguments().get("constraints"));
-		Map<String, String> options = new LinkedHashMap<>();
-		options.put("id", "stats");
-		options.put("type", StatsFacet.TYPE);
-		options.put("field", field);
-		return runFacet(request, bucketId, constraints, options);
+		McpParameters args = request.arguments();
+		String bucketId = requireString(args, "bucket_id");
+		String field = requireString(args, "field");
+		return runFacet(request, bucketId, StatsFacet.TYPE, Map.of("field", field));
 	}
 }

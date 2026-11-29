@@ -1,31 +1,24 @@
 package com.zenobase.mcp.tools;
 
-import com.zenobase.json.JsonSchema;
 import com.zenobase.mcp.ConsentEnforcer;
-import com.zenobase.mcp.ConsentRequiredException;
 import com.zenobase.mcp.JsonSchemas;
 import com.zenobase.mcp.McpArgs;
 import com.zenobase.mcp.McpAuth;
-import com.zenobase.mcp.McpErrors;
 import com.zenobase.models.Bucket;
-import com.zenobase.models.Event;
-import com.zenobase.oauth.Authorization;
 import com.zenobase.repositories.EventRepository;
 import io.helidon.extensions.mcp.server.McpTool;
 import io.helidon.extensions.mcp.server.McpToolRequest;
 import io.helidon.extensions.mcp.server.McpToolResult;
 import jakarta.inject.Inject;
-import jakarta.json.Json;
-import jakarta.json.JsonObjectBuilder;
+import jakarta.json.JsonObject;
 
 /**
- * Returns the inferred field schema for a single bucket, including synthesized sub-fields like
- * {@code timestamp.hour_of_day} and {@code timestamp.day_of_week}. Same payload as the {@code resources/read
- * zenobase://bucket/{id}} call — exists as a tool because Claude (and other LLM MCP surfaces) don't autonomously fetch
- * resources, only tools. Without this, the model has no way to discover what fields it can filter on when building
- * queries for {@code events}/{@code histogram}/{@code stats}/{@code terms}/{@code timeline}.
+ * A bucket's field schema, including synthesized {@code timestamp.*} sub-fields. Same payload as the
+ * {@code zenobase://bucket/{id}} resource; a tool because LLM clients don't fetch resources on their own.
  */
 public class SchemaTool implements McpTool {
+
+	private static final String SCHEMA = ToolSchemas.bucketIdOnly();
 
 	private final EventRepository events;
 	private final ConsentEnforcer enforcer;
@@ -54,36 +47,14 @@ public class SchemaTool implements McpTool {
 
 	@Override
 	public String schema() {
-		return ToolSchemas.bucketIdOnly();
+		return SCHEMA;
 	}
 
 	@Override
 	public McpToolResult tool(McpToolRequest request) {
-		return McpErrors.guard(() -> schema(request));
-	}
-
-	private McpToolResult schema(McpToolRequest request) {
-		Authorization auth = McpAuth.require(request);
 		String bucketId = McpArgs.requireString(request.arguments(), "bucket_id");
-		try {
-			Bucket bucket = enforcer.requireRead(auth, bucketId);
-			JsonObjectBuilder payload = Json.createObjectBuilder().add("id", bucket.getId());
-			if (bucket.getLabel() != null) {
-				payload.add("label", bucket.getLabel());
-			}
-			if (bucket.getDescription() != null) {
-				payload.add("description", bucket.getDescription());
-			}
-			if (bucket.isArchived()) {
-				payload.add("archived", true);
-			}
-			payload.add(
-				"schema",
-				JsonSchemas.toJsonObject(JsonSchema.forFields(events.fields(bucket.getId()), Event.READ_ONLY_FIELDS))
-			);
-			return McpToolResult.create(payload.build().toString());
-		} catch (ConsentRequiredException e) {
-			return McpToolResult.builder().error(true).addTextContent(e.getMessage()).build();
-		}
+		Bucket bucket = enforcer.requireRead(McpAuth.require(request), bucketId);
+		JsonObject payload = BucketsTool.toJson(bucket).add("schema", JsonSchemas.forBucket(events, bucket)).build();
+		return McpToolResult.create(payload.toString());
 	}
 }

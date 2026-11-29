@@ -124,11 +124,6 @@ public class ConstraintParserTest {
 			.hasMessageContaining("'value'");
 	}
 
-	@Test
-	public void testNullParameterReturnsEmpty() {
-		assertThat(ConstraintParser.parse(null)).isEmpty();
-	}
-
 	private static McpParameters constraints(String json) {
 		return McpParametersTestAccess.parse("{\"constraints\":" + json + "}").get("constraints");
 	}

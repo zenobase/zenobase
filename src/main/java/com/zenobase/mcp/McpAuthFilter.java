@@ -26,24 +26,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Gates the {@code /mcp} endpoint(s) so the downstream {@link io.helidon.extensions.mcp.server.McpServerFeature} only
- * sees fully-authenticated requests, and surfaces our {@link Authorization} object to tools/resources via the request
- * {@link io.helidon.common.context.Context}.
- *
- * <p>Replaces the explicit auth flow that used to live in {@code McpController.post(...)}. Same semantics:
- *
- * <ul>
- *   <li>No token / non-JWT / unknown issuer → {@code 401} with the RFC 9728 {@code WWW-Authenticate: Bearer
- *       resource_metadata=...} challenge so MCP clients can discover the Authorization Server.</li>
- *   <li>Token without the {@code external} scope → {@code 403}.</li>
- *   <li>Suspended user → {@code 403}.</li>
- *   <li>Token missing a client identifier → {@code 401} (same challenge).</li>
- *   <li>First observation of a {@code (user, client)} pair → dispatches a {@link CreateExternalClientCommand}. Failure
- *       here is logged but does not block the request.</li>
- *   <li>On success: registers {@link Authorization} in {@code req.context()} for tool/resource handlers and proceeds.</li>
- * </ul>
- *
- * <p>Wired in {@link com.zenobase.Routing} only for the MCP path so the first-party REST API is unaffected.
+ * Authenticates {@code /mcp} before Helidon MCP sees it: 401 with the RFC 9728 challenge for a missing token or one
+ * without a client, 403 for a non-external scope or a suspended user. Records first-seen {@code (user, client)} pairs
+ * and hands the {@link Authorization} to tools via the request context.
  */
 public class McpAuthFilter implements Filter {
 
@@ -75,12 +60,9 @@ public class McpAuthFilter implements Filter {
 
 	@Override
 	public void filter(FilterChain chain, RoutingRequest req, RoutingResponse res) {
-		// Helidon's `routing.addFilter(...)` registers globally — there is no path-scoped variant. Guard explicitly so
-		// this filter only runs on the MCP endpoint(s) and doesn't reject every first-party REST request. Match on the
-		// decoded, normalized path that routing uses, so variants like //mcp, /m%63p or /mcp;a=b can't slip past.
+		// Filters are global; gate only /mcp, on the normalized path routing matches (so /./mcp can't bypass it).
 		String path = req.prologue().uriPath().path();
-		boolean mcpPath = path.equals("/mcp") || path.startsWith("/mcp/");
-		if (!mcpPath) {
+		if (!path.equals("/mcp") && !path.startsWith("/mcp/")) {
 			chain.proceed();
 			return;
 		}
@@ -89,11 +71,10 @@ public class McpAuthFilter implements Filter {
 			challenge(res);
 			return;
 		}
-		if (!Auth0TokenAuthorizer.EXTERNAL_SCOPE.equals(auth.getScope())) {
-			res.status(Status.FORBIDDEN_403).send();
-			return;
-		}
-		if (authContext.userState(auth.getPrincipal()) == UserStateCache.UserState.SUSPENDED) {
+		if (
+			!Auth0TokenAuthorizer.EXTERNAL_SCOPE.equals(auth.getScope()) ||
+			authContext.userState(auth.getPrincipal()) == UserStateCache.UserState.SUSPENDED
+		) {
 			res.status(Status.FORBIDDEN_403).send();
 			return;
 		}
@@ -102,22 +83,18 @@ public class McpAuthFilter implements Filter {
 			challenge(res);
 			return;
 		}
-		registerIfNew(auth.getPrincipal(), client);
 		if (req.prologue().method().equals(Method.GET)) {
 			// Stateless server: no server-to-client stream. Without this, Helidon MCP opens a legacy SSE session.
 			res.header(HeaderNames.ALLOW, "POST");
 			res.status(Status.METHOD_NOT_ALLOWED_405).send();
 			return;
 		}
+		registerIfNew(auth.getPrincipal(), client);
 		// Unclassified, so McpAuth can find it with requestContext().get(Authorization.class).
 		req.context().register(auth);
 		chain.proceed();
 	}
 
-	/**
-	 * If we haven't seen this {@code (user, client)} pair before, dispatch {@link CreateExternalClientCommand} to record
-	 * the first observation. Non-fatal — a failure here doesn't block the request.
-	 */
 	private void registerIfNew(Identity user, Identity client) {
 		try {
 			if (clients.find(user, client) == null) {
@@ -130,7 +107,6 @@ public class McpAuthFilter implements Filter {
 		}
 	}
 
-	/** Sends a 401 with the RFC 9728 challenge header pointing at our protected-resource metadata. */
 	private void challenge(RoutingResponse res) {
 		if (validator.externalAudience() != null) {
 			String metadataUrl = apiHostname + "/.well-known/oauth-protected-resource";

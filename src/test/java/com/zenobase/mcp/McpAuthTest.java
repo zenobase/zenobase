@@ -26,16 +26,13 @@ public class McpAuthTest {
 	}
 
 	@Test
-	public void testAnonymousRejected() {
-		assertThatThrownBy(() -> McpAuth.require(request(Authorization.NONE)))
-			.isInstanceOf(McpException.class)
-			.hasMessage("Unauthorized");
-	}
-
-	@Test
-	public void testFirstPartyTokenRejected() {
-		Authorization auth = new Authorization(new Identity("user-1"), new Identity("client-1"), null);
-		assertThatThrownBy(() -> McpAuth.require(request(auth))).isInstanceOf(McpException.class);
+	public void testNonExternalTokenRejected() {
+		Authorization firstParty = new Authorization(new Identity("user-1"), new Identity("client-1"), null);
+		for (Authorization auth : new Authorization[] { Authorization.NONE, firstParty }) {
+			assertThatThrownBy(() -> McpAuth.require(request(auth)))
+				.isInstanceOf(McpException.class)
+				.hasMessage("Unauthorized");
+		}
 	}
 
 	private static McpRequest request(Authorization auth) {

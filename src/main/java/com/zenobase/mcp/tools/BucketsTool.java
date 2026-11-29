@@ -2,16 +2,13 @@ package com.zenobase.mcp.tools;
 
 import com.zenobase.mcp.GrantedBuckets;
 import com.zenobase.mcp.McpAuth;
-import com.zenobase.mcp.McpErrors;
 import com.zenobase.models.Bucket;
-import com.zenobase.oauth.Authorization;
 import io.helidon.extensions.mcp.server.McpTool;
 import io.helidon.extensions.mcp.server.McpToolRequest;
 import io.helidon.extensions.mcp.server.McpToolResult;
 import jakarta.inject.Inject;
 import jakarta.json.Json;
 import jakarta.json.JsonArrayBuilder;
-import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 
 /**
@@ -19,6 +16,8 @@ import jakarta.json.JsonObjectBuilder;
  * without knowing one up front ({@link com.zenobase.mcp.resources.BucketResourceProvider} only exposes a URI template).
  */
 public class BucketsTool implements McpTool {
+
+	private static final String SCHEMA = ToolSchemas.empty();
 
 	private final GrantedBuckets granted;
 
@@ -45,17 +44,12 @@ public class BucketsTool implements McpTool {
 
 	@Override
 	public String schema() {
-		return ToolSchemas.empty();
+		return SCHEMA;
 	}
 
 	@Override
 	public McpToolResult tool(McpToolRequest request) {
-		return McpErrors.guard(() -> list(request));
-	}
-
-	private McpToolResult list(McpToolRequest request) {
-		Authorization auth = McpAuth.require(request);
-		GrantedBuckets.Result result = granted.list(auth);
+		GrantedBuckets.Result result = granted.list(McpAuth.require(request));
 		JsonArrayBuilder array = Json.createArrayBuilder();
 		for (Bucket bucket : result.buckets()) {
 			array.add(toJson(bucket));
@@ -67,7 +61,8 @@ public class BucketsTool implements McpTool {
 		return McpToolResult.create(node.build().toString());
 	}
 
-	private static JsonObject toJson(Bucket bucket) {
+	/** id, label and description if set, archived only if true. */
+	static JsonObjectBuilder toJson(Bucket bucket) {
 		JsonObjectBuilder node = Json.createObjectBuilder().add("id", bucket.getId());
 		if (bucket.getLabel() != null) {
 			node.add("label", bucket.getLabel());
@@ -78,6 +73,6 @@ public class BucketsTool implements McpTool {
 		if (bucket.isArchived()) {
 			node.add("archived", true);
 		}
-		return node.build();
+		return node;
 	}
 }
