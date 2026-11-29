@@ -70,6 +70,12 @@
             <groupId>io.helidon.http.media</groupId>
             <artifactId>helidon-http-media-jackson</artifactId>
         </dependency>
+        <dependency>
+            <!-- Discovered via ServiceLoader: gzips responses when the client sends Accept-Encoding: gzip -->
+            <groupId>io.helidon.http.encoding</groupId>
+            <artifactId>helidon-http-encoding-gzip</artifactId>
+            <scope>runtime</scope>
+        </dependency>
 
         <!-- Jackson (version managed by Helidon BOM) -->
         <dependency>
