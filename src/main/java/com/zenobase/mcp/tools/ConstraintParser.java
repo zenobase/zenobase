@@ -69,10 +69,10 @@ public final class ConstraintParser {
 		}
 		if (value.isNumber()) {
 			double d = value.asDouble().orElseThrow();
-			if (d == Math.floor(d) && !Double.isInfinite(d) && d >= Long.MIN_VALUE && d <= Long.MAX_VALUE) {
-				return Long.toString((long) d);
-			}
-			return Double.toString(d);
+			// Integral values via asLong so large ids keep full precision.
+			return d % 1 == 0 && Math.abs(d) < 0x1p63
+				? Long.toString(value.asLong().orElseThrow())
+				: Double.toString(d);
 		}
 		try {
 			return Boolean.toString(value.asBoolean().orElseThrow());

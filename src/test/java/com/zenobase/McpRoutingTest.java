@@ -107,6 +107,24 @@ public class McpRoutingTest extends ControllerTestSupport {
 		assertThat(text(result)).isEqualTo("{\"total\":7}");
 	}
 
+	@Test
+	public void testInitializeIncludesInstructions() {
+		JsonObject result = rpc(
+			"initialize",
+			"{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"1\"}}"
+		);
+		assertThat(result.getString("instructions")).contains("Call the `buckets` tool first");
+	}
+
+	@Test
+	public void testGetNotAllowed() {
+		try (
+			Http1ClientResponse response = client.get("/mcp").header(HeaderNames.ACCEPT, "text/event-stream").request()
+		) {
+			assertThat(response.status().code()).isEqualTo(405);
+		}
+	}
+
 	private JsonObject rpc(String method, String params) {
 		String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + params + "}";
 		try (

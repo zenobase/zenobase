@@ -215,6 +215,13 @@ class Routing {
 			.path("/mcp")
 			.name("zenobase")
 			.version("1")
+			.instructions(
+				"Zenobase is the user's personal data tracker. Call the `buckets` tool first to see what data the user " +
+					"has granted you access to. If `buckets` returns an empty list with a `_meta.consent_url`, tell the " +
+					"user they need to grant bucket access at that URL (the \"Access you've granted others\" section of " +
+					"Settings) before you can read any data. When the user asks about specific data, use the appropriate " +
+					"tool (events/histogram/stats/terms/timeline) with a bucket_id from the `buckets` listing."
+			)
 			.stateless(true)
 			.addTool(injector.getInstance(BucketsTool.class))
 			.addTool(injector.getInstance(SchemaTool.class))

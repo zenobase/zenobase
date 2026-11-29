@@ -66,7 +66,7 @@ public class SchemaToolTest {
 
 	@Test
 	public void testConsentRequiredBecomesErrorResult() {
-		when(enforcer.requireRead(auth, "b1")).thenThrow(new ConsentRequiredException("No access to b1", "https://x"));
+		when(enforcer.requireRead(auth, "b1")).thenThrow(new ConsentRequiredException("No access to b1"));
 
 		McpToolResult result = tool.tool(tool(auth, "{\"bucket_id\":\"b1\"}"));
 

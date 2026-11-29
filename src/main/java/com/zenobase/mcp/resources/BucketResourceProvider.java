@@ -4,6 +4,7 @@ import com.zenobase.json.JsonSchema;
 import com.zenobase.mcp.ConsentEnforcer;
 import com.zenobase.mcp.ConsentRequiredException;
 import com.zenobase.mcp.JsonSchemas;
+import com.zenobase.mcp.McpArgs;
 import com.zenobase.mcp.McpAuth;
 import com.zenobase.mcp.McpErrors;
 import com.zenobase.models.Bucket;
@@ -16,7 +17,6 @@ import io.helidon.extensions.mcp.server.McpException;
 import io.helidon.extensions.mcp.server.McpResource;
 import io.helidon.extensions.mcp.server.McpResourceRequest;
 import io.helidon.extensions.mcp.server.McpResourceResult;
-import io.helidon.jsonrpc.core.JsonRpcError;
 import jakarta.inject.Inject;
 import jakarta.json.Json;
 import jakarta.json.JsonObjectBuilder;
@@ -78,11 +78,7 @@ public class BucketResourceProvider implements McpResource {
 
 	private McpResourceResult read(McpResourceRequest request) {
 		Authorization auth = McpAuth.require(request);
-		String bucketId = request
-			.parameters()
-			.get("bucket_id")
-			.asString()
-			.orElseThrow(() -> new McpException(JsonRpcError.INVALID_PARAMS, "Missing bucket_id in URI"));
+		String bucketId = McpArgs.requireString(request.parameters(), "bucket_id");
 		try {
 			Bucket bucket = enforcer.requireRead(auth, bucketId);
 			JsonObjectBuilder payload = Json.createObjectBuilder().add("@id", bucket.getId());

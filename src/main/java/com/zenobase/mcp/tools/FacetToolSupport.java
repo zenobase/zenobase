@@ -2,6 +2,7 @@ package com.zenobase.mcp.tools;
 
 import com.zenobase.mcp.ConsentEnforcer;
 import com.zenobase.mcp.ConsentRequiredException;
+import com.zenobase.mcp.McpArgs;
 import com.zenobase.mcp.McpAuth;
 import com.zenobase.mcp.McpErrors;
 import com.zenobase.models.Bucket;
@@ -61,34 +62,15 @@ abstract class FacetToolSupport implements McpTool {
 		});
 	}
 
-	/** Convenience: pull a required string parameter or throw INVALID_PARAMS. */
 	protected static String requireString(McpToolRequest request, String key) {
-		try {
-			return request
-				.arguments()
-				.get(key)
-				.asString()
-				.orElseThrow(() -> new McpException(JsonRpcError.INVALID_PARAMS, "Missing required parameter: " + key));
-		} catch (IllegalStateException e) {
-			throw new McpException(JsonRpcError.INVALID_PARAMS, key + " must be a string");
-		}
+		return McpArgs.requireString(request.arguments(), key);
 	}
 
-	/** Optional string with default. */
 	protected static String optString(McpToolRequest request, String key, String defaultValue) {
-		try {
-			return request.arguments().get(key).asString().orElse(defaultValue);
-		} catch (IllegalStateException e) {
-			throw new McpException(JsonRpcError.INVALID_PARAMS, key + " must be a string");
-		}
+		return McpArgs.optString(request.arguments(), key, defaultValue);
 	}
 
-	/** Optional integer with default. */
 	protected static int optInt(McpToolRequest request, String key, int defaultValue) {
-		try {
-			return request.arguments().get(key).asInteger().orElse(defaultValue);
-		} catch (IllegalStateException e) {
-			throw new McpException(JsonRpcError.INVALID_PARAMS, key + " must be an integer");
-		}
+		return McpArgs.optInt(request.arguments(), key, defaultValue);
 	}
 }

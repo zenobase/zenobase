@@ -53,26 +53,19 @@ public class ConsentEnforcer {
 	public Bucket requireRead(Authorization auth, String bucketId) {
 		Identity clientId = auth.getClient();
 		if (clientId == null) {
-			throw new ConsentRequiredException(
-				"Token has no client identifier. Consent URL: " + consentUrl(),
-				consentUrl()
-			);
+			throw new ConsentRequiredException("Token has no client identifier. Consent URL: " + consentUrl());
 		}
 		Bucket bucket = buckets.find(bucketId);
 		if (bucket == null) {
 			throw new McpException(JsonRpcError.INVALID_PARAMS, "Bucket not found: " + bucketId);
 		}
 		if (!bucket.hasRole(auth, Role.VIEWER)) {
-			throw new ConsentRequiredException(
-				"No access to bucket: " + bucketId + ". Consent URL: " + consentUrl(),
-				consentUrl()
-			);
+			throw new ConsentRequiredException("No access to bucket: " + bucketId + ". Consent URL: " + consentUrl());
 		}
 		ExternalClient client = clients.find(auth.getPrincipal(), clientId);
 		if (client == null || !client.canRead(bucketId)) {
 			throw new ConsentRequiredException(
-				"This bucket has not been granted to this client. Consent URL: " + consentUrl(),
-				consentUrl()
+				"This bucket has not been granted to this client. Consent URL: " + consentUrl()
 			);
 		}
 		return bucket;

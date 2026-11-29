@@ -4,17 +4,16 @@ import com.zenobase.json.JsonSchema;
 import com.zenobase.mcp.ConsentEnforcer;
 import com.zenobase.mcp.ConsentRequiredException;
 import com.zenobase.mcp.JsonSchemas;
+import com.zenobase.mcp.McpArgs;
 import com.zenobase.mcp.McpAuth;
 import com.zenobase.mcp.McpErrors;
 import com.zenobase.models.Bucket;
 import com.zenobase.models.Event;
 import com.zenobase.oauth.Authorization;
 import com.zenobase.repositories.EventRepository;
-import io.helidon.extensions.mcp.server.McpException;
 import io.helidon.extensions.mcp.server.McpTool;
 import io.helidon.extensions.mcp.server.McpToolRequest;
 import io.helidon.extensions.mcp.server.McpToolResult;
-import io.helidon.jsonrpc.core.JsonRpcError;
 import jakarta.inject.Inject;
 import jakarta.json.Json;
 import jakarta.json.JsonObjectBuilder;
@@ -65,11 +64,7 @@ public class SchemaTool implements McpTool {
 
 	private McpToolResult schema(McpToolRequest request) {
 		Authorization auth = McpAuth.require(request);
-		String bucketId = request
-			.arguments()
-			.get("bucket_id")
-			.asString()
-			.orElseThrow(() -> new McpException(JsonRpcError.INVALID_PARAMS, "Missing required parameter: bucket_id"));
+		String bucketId = McpArgs.requireString(request.arguments(), "bucket_id");
 		try {
 			Bucket bucket = enforcer.requireRead(auth, bucketId);
 			JsonObjectBuilder payload = Json.createObjectBuilder().add("id", bucket.getId());

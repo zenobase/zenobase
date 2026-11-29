@@ -54,7 +54,7 @@ public class BucketResourceProviderTest {
 
 	@Test
 	public void testConsentRequiredRaisesMcpException() {
-		when(enforcer.requireRead(auth, "b1")).thenThrow(new ConsentRequiredException("No access to b1", "https://x"));
+		when(enforcer.requireRead(auth, "b1")).thenThrow(new ConsentRequiredException("No access to b1"));
 
 		assertThatThrownBy(() -> provider.resource(resource(auth, "{\"bucket_id\":\"b1\"}")))
 			.isInstanceOf(McpException.class)

@@ -64,6 +64,9 @@ public class ConstraintParserTest {
 		assertThat(
 			ConstraintParser.parse(constraints("[{\"field\":\"n\",\"op\":\"eq\",\"value\":3.14}]"))
 		).containsExactly("n:3.14");
+		assertThat(
+			ConstraintParser.parse(constraints("[{\"field\":\"n\",\"op\":\"eq\",\"value\":9007199254740993}]"))
+		).containsExactly("n:9007199254740993");
 	}
 
 	@Test

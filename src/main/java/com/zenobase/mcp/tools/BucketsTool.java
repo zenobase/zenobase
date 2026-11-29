@@ -15,11 +15,8 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 
 /**
- * Lists the buckets the calling external client has been granted access to. Exists alongside the {@code resources/list}
- * provider in {@link com.zenobase.mcp.resources.BucketResourceProvider} because Claude (and likely other LLM MCP
- * surfaces) do not autonomously invoke {@code resources/list} from conversational context — they treat resources as
- * user-attached items rather than model-discoverable catalogs. Exposing the same data as a tool means the model can
- * call it when the user says something like "use Zenobase" without first knowing a {@code bucket_id}.
+ * Lists the buckets the calling external client has been granted access to, so the model can find a {@code bucket_id}
+ * without knowing one up front ({@link com.zenobase.mcp.resources.BucketResourceProvider} only exposes a URI template).
  */
 public class BucketsTool implements McpTool {
 

@@ -12,6 +12,7 @@ import com.zenobase.oauth.Authorization;
 import com.zenobase.repositories.ExternalClientRepository;
 import com.zenobase.services.CommandDispatcher;
 import io.helidon.http.HeaderNames;
+import io.helidon.http.Method;
 import io.helidon.http.Status;
 import io.helidon.webserver.http.Filter;
 import io.helidon.webserver.http.FilterChain;
@@ -78,22 +79,12 @@ public class McpAuthFilter implements Filter {
 		// this filter only runs on the MCP endpoint(s) and doesn't reject every first-party REST request. Match on the
 		// decoded, normalized path that routing uses, so variants like //mcp, /m%63p or /mcp;a=b can't slip past.
 		String path = req.prologue().uriPath().path();
-		String method = req.prologue().method().text();
 		boolean mcpPath = path.equals("/mcp") || path.startsWith("/mcp/");
 		if (!mcpPath) {
 			chain.proceed();
 			return;
 		}
 		Authorization auth = authContext.current(req);
-		logger.info(
-			"{} {} origin={} ua={} authenticated={} scope={}",
-			method,
-			path,
-			req.headers().value(HeaderNames.ORIGIN).orElse(null),
-			req.headers().value(HeaderNames.USER_AGENT).orElse(null),
-			auth != null,
-			auth != null ? auth.getScope() : null
-		);
 		if (auth == null) {
 			challenge(res);
 			return;
@@ -112,6 +103,12 @@ public class McpAuthFilter implements Filter {
 			return;
 		}
 		registerIfNew(auth.getPrincipal(), client);
+		if (req.prologue().method().equals(Method.GET)) {
+			// Stateless server: no server-to-client stream. Without this, Helidon MCP opens a legacy SSE session.
+			res.header(HeaderNames.ALLOW, "POST");
+			res.status(Status.METHOD_NOT_ALLOWED_405).send();
+			return;
+		}
 		// Unclassified, so McpAuth can find it with requestContext().get(Authorization.class).
 		req.context().register(auth);
 		chain.proceed();

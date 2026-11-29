@@ -59,9 +59,6 @@ public class ConsentEnforcerTest {
 
 		assertThatThrownBy(() -> enforcer.requireRead(auth, "b1"))
 			.isInstanceOf(ConsentRequiredException.class)
-			.satisfies(e ->
-				assertThat(((ConsentRequiredException) e).consentUrl()).isEqualTo(WEB_HOSTNAME + "/#/settings")
-			)
 			.hasMessageContaining(WEB_HOSTNAME + "/#/settings");
 	}
 

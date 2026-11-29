@@ -63,7 +63,7 @@ public class FacetToolsTest {
 	@Test
 	public void testConsentRequiredBecomesErrorResult() {
 		when(enforcer.requireRead(auth, "b2")).thenThrow(
-			new ConsentRequiredException("No access. Consent URL: https://x", "https://x")
+			new ConsentRequiredException("No access. Consent URL: https://x")
 		);
 		McpToolResult result = eventsTool.tool(tool(auth, "{\"bucket_id\":\"b2\"}"));
 		assertThat(result.error()).isTrue();
@@ -80,9 +80,11 @@ public class FacetToolsTest {
 	}
 
 	@Test
-	public void testWrongParameterTypesRejected() {
-		assertInvalid(() -> eventsTool.tool(tool(auth, "{\"bucket_id\":\"b1\",\"limit\":\"ten\"}")), "limit");
+	public void testMalformedParametersRejected() {
+		assertInvalid(() -> eventsTool.tool(tool(auth, "{\"bucket_id\":\" \"}")), "bucket_id");
 		assertInvalid(() -> eventsTool.tool(tool(auth, "{\"bucket_id\":42}")), "bucket_id");
+		assertInvalid(() -> eventsTool.tool(tool(auth, "{\"bucket_id\":\"b1\",\"limit\":\"ten\"}")), "limit");
+		assertInvalid(() -> eventsTool.tool(tool(auth, "{\"bucket_id\":\"b1\",\"limit\":12.7}")), "limit");
 	}
 
 	@Test
