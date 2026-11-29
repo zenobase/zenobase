@@ -9,13 +9,10 @@ import com.google.inject.Singleton;
 import com.google.inject.name.Names;
 import com.zenobase.auth.IdentityProvider;
 import com.zenobase.auth.UserStateCache;
-import com.zenobase.auth.auth0.Auth0TokenAuthorizer;
 import com.zenobase.auth.auth0.Auth0TokenValidator;
 import com.zenobase.auth.local.LocalIdentityProvider;
 import com.zenobase.controllers.AuthorizationContext;
 import com.zenobase.controllers.ControllerTestSupport;
-import com.zenobase.models.Identity;
-import com.zenobase.oauth.Authorization;
 import com.zenobase.repositories.ExternalClientRepository;
 import com.zenobase.repositories.UserRepository;
 import com.zenobase.services.CommandDispatcher;
@@ -103,22 +100,12 @@ public class McpAuthFilterTest extends ControllerTestSupport {
 	}
 
 	@Test
-	public void testMcpAdjacentPathNotGated() {
-		// /mcpsomething (no trailing slash, just a similar prefix) must NOT be gated — the guard is "/mcp" or "/mcp/".
-		// We can't easily route this without registering it, so just verify the underlying path-match logic.
-		assertThat("/mcpsomething".equals("/mcp")).isFalse();
-		assertThat("/mcpsomething".startsWith("/mcp/")).isFalse();
-	}
-
-	@Test
-	public void testUnusedAuthorizationFieldsDoNotTriggerChallenge() {
-		// Sanity: an unrelated REST controller can still hit DI'd Authorization helpers; this test ensures we don't
-		// accidentally hold references to the new auth pieces beyond what's needed.
-		Authorization authorization = new Authorization(
-			new Identity("user-1"),
-			new Identity("client-1"),
-			Auth0TokenAuthorizer.EXTERNAL_SCOPE
-		);
-		assertThat(authorization.getScope()).isEqualTo("external");
+	public void testNonNormalizedMcpPathsAreGated() {
+		// Routing matches on the normalized path, so the guard must too — otherwise these reach /mcp unchecked.
+		for (String path : new String[] { "/./mcp", "/mcp;a=b" }) {
+			try (Http1ClientResponse result = client.post(path).submit("{}")) {
+				ResultAssert.assertThat(result).hasStatus(401);
+			}
+		}
 	}
 }
