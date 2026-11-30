@@ -850,8 +850,6 @@ if (alarmEmail) {
     });
 }
 
-// Alarms on no healthy targets rather than any unhealthy one: a new task stays
-// not-ready for hours during a replay while the old task keeps serving.
 new aws.cloudwatch.MetricAlarm("zenobase-no-healthy-hosts", {
     alarmDescription: "ALB has no healthy targets",
     namespace: "AWS/ApplicationELB",
