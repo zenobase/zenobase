@@ -26,7 +26,7 @@ jobs:
         steps:
             # Pull the image OpenSearchTestSupport starts while Maven builds and runs unit tests
             - name: Pre-pull OpenSearch image
-              run: docker pull -q opensearchproject/opensearch:3.7.0 > /dev/null 2>&1 &
+              run: docker pull -q opensearchproject/opensearch:3.9.0 > /dev/null 2>&1 &
 
             - uses: actions/checkout@v7
 
