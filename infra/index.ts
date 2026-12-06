@@ -448,6 +448,75 @@ new aws.iam.RolePolicy("zenobase-ecs-task-policy", {
     })),
 });
 
+// ---------- S3 buckets ----------
+
+const denyInsecureTransport = (bucketArn: string) => ({
+    Sid: "DenyInsecureTransport",
+    Effect: "Deny",
+    Principal: "*",
+    Action: "s3:*",
+    Resource: [bucketArn, `${bucketArn}/*`],
+    Condition: { Bool: { "aws:SecureTransport": "false" } },
+});
+
+// zeno-audit and zeno-snapshots predate Pulumi; only their settings are managed here.
+function hardenBucket(bucket: string, noncurrentDays: number, statements: pulumi.Input<object[]> = []) {
+    const opts = { retainOnDelete: true };
+    new aws.s3.BucketOwnershipControls(`${bucket}-ownership`, {
+        bucket,
+        rule: { objectOwnership: "BucketOwnerEnforced" },
+    }, opts);
+    const versioning = new aws.s3.BucketVersioning(`${bucket}-versioning`, {
+        bucket,
+        versioningConfiguration: { status: "Enabled" },
+    }, opts);
+    new aws.s3.BucketLifecycleConfiguration(`${bucket}-lifecycle`, {
+        bucket,
+        rules: [{
+            id: "expire-noncurrent",
+            status: "Enabled",
+            filter: {},
+            expiration: { expiredObjectDeleteMarker: true },
+            noncurrentVersionExpiration: { noncurrentDays },
+            abortIncompleteMultipartUpload: { daysAfterInitiation: 7 },
+        }],
+    }, { ...opts, dependsOn: [versioning] });
+    new aws.s3.BucketPolicy(`${bucket}-policy`, {
+        bucket,
+        policy: pulumi.output(statements).apply(s => JSON.stringify({
+            Version: "2012-10-17",
+            Statement: [...s, denyInsecureTransport(`arn:aws:s3:::${bucket}`)],
+        })),
+    }, opts);
+}
+
+hardenBucket("zeno-snapshots", 14);
+
+// CloudTrail and AWS Config log delivery, as in the hand-made policy.
+hardenBucket("zeno-audit", 90, pulumi.output(accountId).apply(account => {
+    const sourceAccount = { "aws:SourceAccount": account };
+    const deliveryGrants = (service: string, prefix: string) => [
+        {
+            Effect: "Allow",
+            Principal: { Service: service },
+            Action: "s3:GetBucketAcl",
+            Resource: "arn:aws:s3:::zeno-audit",
+            Condition: { StringEquals: sourceAccount },
+        },
+        {
+            Effect: "Allow",
+            Principal: { Service: service },
+            Action: "s3:PutObject",
+            Resource: `arn:aws:s3:::zeno-audit/${prefix}*`,
+            Condition: { StringEquals: { ...sourceAccount, "s3:x-amz-acl": "bucket-owner-full-control" } },
+        },
+    ];
+    return [
+        ...deliveryGrants("cloudtrail.amazonaws.com", `AWSLogs/${account}/`),
+        ...deliveryGrants("config.amazonaws.com", `AWSLogs/${account}/Config/`),
+    ];
+}));
+
 // ---------- ALB ----------
 
 const albLogsBucket = new aws.s3.Bucket("zenobase-lb-logs", {
@@ -484,14 +553,7 @@ const albLogsBucketPolicy = new aws.s3.BucketPolicy("zenobase-lb-logs-policy", {
                     Action: "s3:PutObject",
                     Resource: `${bucketArn}/*`,
                 },
-                {
-                    Sid: "DenyInsecureTransport",
-                    Effect: "Deny",
-                    Principal: "*",
-                    Action: "s3:*",
-                    Resource: [bucketArn, `${bucketArn}/*`],
-                    Condition: { Bool: { "aws:SecureTransport": "false" } },
-                },
+                denyInsecureTransport(bucketArn),
             ],
         }),
     ),
