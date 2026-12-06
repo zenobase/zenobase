@@ -277,7 +277,7 @@ const denyInsecureTransport = (bucketArn: string) => ({
 
 const snapshotsBucket = new aws.s3.Bucket("zeno-snapshots", {
     bucket: "zeno-snapshots",
-}, { import: "zeno-snapshots", protect: true, retainOnDelete: true });
+}, { protect: true, retainOnDelete: true });
 
 new aws.s3.BucketOwnershipControls("zeno-snapshots-ownership", {
     bucket: snapshotsBucket.id,
