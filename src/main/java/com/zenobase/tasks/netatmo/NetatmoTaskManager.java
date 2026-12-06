@@ -16,8 +16,11 @@ import jakarta.inject.Inject;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
 import org.jspecify.annotations.Nullable;
@@ -60,12 +63,41 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 		if (credentials.isExpired()) {
 			reauthorize(credentials);
 		}
-		List<Event> events = new ArrayList<>();
 		String to = Objects.requireNonNull(formatMarker(DateTime.now(DateTimeZone.UTC).minusMinutes(1)));
+		List<Progress> progress = new ArrayList<>();
 		for (Device device : getDevices(credentials, task.includeModules())) {
-			events.addAll(getEvents(task, credentials, device, to));
+			progress.add(getEvents(task, credentials, device, to));
 		}
-		return createCommand(task, credentials, events, Objects.requireNonNull(token));
+		@Nullable
+		DateTime next = nextStart(progress, task.isHourly());
+		List<Event> events = progress
+			.stream()
+			.flatMap(p -> p.events().stream())
+			.filter(event -> Objects.requireNonNull(event.getValue(Event.TIMESTAMP)).isBefore(next))
+			.toList();
+		return createCommand(task, credentials, events, next, Objects.requireNonNull(token));
+	}
+
+	/** The events fetched for one device, and whether they reach all the way to the end of the time range. */
+	private record Progress(List<Event> events, boolean complete) {}
+
+	/**
+	 * Where the next run should start: no later than where any device stopped early, so that device gets its missing
+	 * range, but past every device that got to the end, so a module that has stopped reporting doesn't hold the rest back.
+	 * Events at or after this point get fetched again on the next run.
+	 */
+	private static @Nullable DateTime nextStart(List<Progress> progress, boolean hourly) {
+		Optional<DateTime> complete = progress
+			.stream()
+			.filter(p -> p.complete() && !p.events().isEmpty())
+			.map(p -> startAfter(p.events(), hourly))
+			.max(Comparator.naturalOrder());
+		Optional<DateTime> stopped = progress
+			.stream()
+			.filter(p -> !p.complete() && !p.events().isEmpty())
+			.map(p -> startAfter(p.events(), hourly))
+			.min(Comparator.naturalOrder());
+		return Stream.of(complete, stopped).flatMap(Optional::stream).min(Comparator.naturalOrder()).orElse(null);
 	}
 
 	static @Nullable DateTime parseMarker(@Nullable String marker) {
@@ -80,10 +112,10 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 		return new DevicesQuery(credentials).execute(includeModules).getDevices();
 	}
 
-	private List<Event> getEvents(NetatmoTask task, OAuthCredentials credentials, Device device, String to) {
+	private Progress getEvents(NetatmoTask task, OAuthCredentials credentials, Device device, String to) {
 		String startMarker = task.getMarker() != null ? task.getMarker() : formatMarker(device.getCreated());
 		if (startMarker == null) {
-			return List.of();
+			return new Progress(List.of(), true);
 		}
 		MeasurementsQuery request = new MeasurementsQuery(task.getPrincipal(), credentials, device, task.isHourly());
 		long fromSec = Long.parseLong(startMarker);
@@ -109,10 +141,7 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 				windowSec = Math.min(windowSec * 2, MAX_WINDOW_SEC);
 			} else {
 				windowSec = baseWindowSec;
-				fromSec =
-					page.size() < 1000
-						? windowToSec
-						: Long.parseLong(Objects.requireNonNull(getMarker(events, task.isHourly())));
+				fromSec = page.size() < 1000 ? windowToSec : startAfter(events, task.isHourly()).getMillis() / 1000;
 			}
 		}
 		if (events.size() >= MAX_BATCH_EVENTS) {
@@ -120,7 +149,7 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 		} else if (!events.isEmpty() && task.isHourly()) {
 			events.removeLast(); // data for the last hour can still change
 		}
-		return events;
+		return new Progress(events, fromSec >= toSec);
 	}
 
 	private class DevicesQuery {
@@ -180,6 +209,7 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 		NetatmoTask task,
 		OAuthCredentials credentials,
 		List<Event> events,
+		@Nullable DateTime next,
 		Token expiredToken
 	) {
 		var command = new CompoundCommand(task.getPrincipal(), "ran netatmo task", "reverted netatmo task");
@@ -187,11 +217,7 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 			UpdateTaskCommand.builder(task)
 				.set(Task.COMPLETED, task.getCompleted(), DateTime.now(DateTimeZone.UTC))
 				.set(Task.STATUS, task.getStatus(), Task.Status.SUCCESS)
-				.set(
-					Task.MARKER,
-					task.getMarker(),
-					events.isEmpty() ? task.getMarker() : getMarker(events, task.isHourly())
-				)
+				.set(Task.MARKER, task.getMarker(), next != null ? formatMarker(next) : task.getMarker())
 				.set(Task.UNDO, task.getUndoId(), command.getId())
 				.build()
 		);
@@ -209,10 +235,10 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 		return command;
 	}
 
-	private static @Nullable String getMarker(List<Event> events, boolean hourly) {
+	private static DateTime startAfter(List<Event> events, boolean hourly) {
 		DateTime last = Objects.requireNonNull(
 			Objects.requireNonNull(Iterables.getLast(events)).getValue(Event.TIMESTAMP)
 		);
-		return formatMarker(hourly ? last.plusHours(1) : last.plusSeconds(1));
+		return hourly ? last.plusHours(1) : last.plusSeconds(1);
 	}
 }

@@ -120,6 +120,43 @@ public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
 		assertThat(task.getMarker()).isEqualTo("1364516161");
 	}
 
+	@Test
+	public void testModuleThatStoppedEarlyHoldsBackMarker() {
+		Task task = newTask(Generator.id(), new Identity(), 30, true);
+		givenResponses(
+			credentialsManager,
+			credentials,
+			successResponse("StationsResultTest.json"),
+			successResponse("MeasurementsResultTest-5min.json"),
+			response(503, "{}"),
+			successResponse("MeasurementsResultTest-1h.json")
+		);
+
+		Command commands = manager.execute(task, credentials);
+		task = apply(commands, task);
+
+		assertThat(events(commands)).as("the module's later events wait for the next run").hasSize(10);
+		assertThat(task.getMarker()).isEqualTo("1364516161");
+	}
+
+	@Test
+	public void testLaggingModuleDoesNotHoldBackMarker() {
+		Task task = newTask(Generator.id(), new Identity(), 2, true);
+		givenResponses(
+			credentialsManager,
+			credentials,
+			successResponse("StationsResultTest.json"),
+			successResponse("MeasurementsResultTest-1h.json"),
+			successResponse("MeasurementsResultTest-5min.json")
+		);
+
+		Command commands = manager.execute(task, credentials);
+		task = apply(commands, task);
+
+		assertThat(events(commands)).hasSize(26);
+		assertThat(task.getMarker()).isEqualTo("1414449001");
+	}
+
 	@ParameterizedTest
 	@CsvSource({ "false, 503", "true, 400" })
 	public void testFailureWithoutProgressOrNotTransient(boolean afterFirstPage, int status) {
@@ -146,10 +183,13 @@ public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
 	}
 
 	private Task newTask(String bucketId, Identity principal, int daysAgo) {
-		ObjectNode settings = Nodes.newObject().put(
-			"marker",
-			DateTime.now(DateTimeZone.UTC).minusDays(daysAgo).toString()
-		);
+		return newTask(bucketId, principal, daysAgo, false);
+	}
+
+	private Task newTask(String bucketId, Identity principal, int daysAgo, boolean modules) {
+		ObjectNode settings = Nodes.newObject()
+			.put("marker", DateTime.now(DateTimeZone.UTC).minusDays(daysAgo).toString())
+			.put("modules", modules);
 		return manager.newTask(bucketId, principal, settings);
 	}
 }
