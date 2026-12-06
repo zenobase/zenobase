@@ -38,6 +38,7 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 	private static final long WINDOW_SEC_MAX = Duration.ofDays(7).toSeconds();
 	private static final long WINDOW_SEC_HOURLY = Duration.ofDays(60).toSeconds();
 	private static final long MAX_WINDOW_SEC = Duration.ofDays(365).toSeconds();
+	private static final int UPLOAD_DELAY_MIN = 15;
 	private static final int MAX_BATCH_EVENTS = 15_000; // ~5 MB of event JSON
 
 	@Inject
@@ -63,7 +64,7 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 		if (credentials.isExpired()) {
 			reauthorize(credentials);
 		}
-		String to = Objects.requireNonNull(formatMarker(DateTime.now(DateTimeZone.UTC).minusMinutes(1)));
+		String to = Objects.requireNonNull(formatMarker(endOfRange(task.isHourly())));
 		List<Progress> progress = new ArrayList<>();
 		for (Device device : getDevices(credentials, task.includeModules())) {
 			progress.add(getEvents(task, credentials, device, to));
@@ -94,6 +95,12 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 			.map(p -> startAfter(p.events(), hourly))
 			.min(Comparator.naturalOrder());
 		return Stream.of(complete, stopped).flatMap(Optional::stream).min(Comparator.naturalOrder()).orElse(null);
+	}
+
+	/** Hourly data ends with the last complete hour, allowing for uploads that arrive a few minutes late. */
+	private static DateTime endOfRange(boolean hourly) {
+		DateTime now = DateTime.now(DateTimeZone.UTC);
+		return hourly ? now.minusMinutes(UPLOAD_DELAY_MIN).hourOfDay().roundFloorCopy() : now.minusMinutes(1);
 	}
 
 	static @Nullable DateTime parseMarker(@Nullable String marker) {
@@ -142,8 +149,6 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 		}
 		if (events.size() >= MAX_BATCH_EVENTS) {
 			logger.warn("Reached maximum batch size: {} events", events.size());
-		} else if (!events.isEmpty() && task.isHourly()) {
-			events.removeLast(); // data for the last hour can still change
 		}
 		return new Progress(events, fromSec >= toSec);
 	}
