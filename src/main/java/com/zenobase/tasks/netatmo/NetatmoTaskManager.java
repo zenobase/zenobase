@@ -81,11 +81,7 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 	/** The events fetched for one device, and whether they reach all the way to the end of the time range. */
 	private record Progress(List<Event> events, boolean complete) {}
 
-	/**
-	 * Where the next run should start: no later than where any device stopped early, so that device gets its missing
-	 * range, but past every device that got to the end, so a module that has stopped reporting doesn't hold the rest back.
-	 * Events at or after this point get fetched again on the next run.
-	 */
+	/** No later than where any device stopped early, but past devices that got to the end (e.g. a dead module). */
 	private static @Nullable DateTime nextStart(List<Progress> progress, boolean hourly) {
 		Optional<DateTime> complete = progress
 			.stream()

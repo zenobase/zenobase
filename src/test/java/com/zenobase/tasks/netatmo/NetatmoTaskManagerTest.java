@@ -102,27 +102,7 @@ public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
 
 	@Test
 	public void testTransientFailureKeepsFetchedEvents() {
-		Task task = newTask(Generator.id(), new Identity(), 30);
-		givenResponses(
-			credentialsManager,
-			credentials,
-			successResponse("StationsResultTest.json"),
-			successResponse("MeasurementsResultTest-5min.json"),
-			response(503, "{}")
-		);
-
-		Command commands = manager.execute(task, credentials);
-		task = apply(commands, task);
-
-		assertThat(sentRequests(credentialsManager)).hasSize(3);
-		assertThat(events(commands)).hasSize(10);
-		assertThat(task.getStatus()).isEqualTo(Status.SUCCESS);
-		assertThat(task.getMarker()).isEqualTo("1364516161");
-	}
-
-	@Test
-	public void testModuleThatStoppedEarlyHoldsBackMarker() {
-		Task task = newTask(Generator.id(), new Identity(), 30, true);
+		Task task = newTask(30, true);
 		givenResponses(
 			credentialsManager,
 			credentials,
@@ -136,12 +116,13 @@ public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
 		task = apply(commands, task);
 
 		assertThat(events(commands)).as("the module's later events wait for the next run").hasSize(10);
+		assertThat(task.getStatus()).isEqualTo(Status.SUCCESS);
 		assertThat(task.getMarker()).isEqualTo("1364516161");
 	}
 
 	@Test
 	public void testLaggingModuleDoesNotHoldBackMarker() {
-		Task task = newTask(Generator.id(), new Identity(), 2, true);
+		Task task = newTask(2, true);
 		givenResponses(
 			credentialsManager,
 			credentials,
@@ -160,7 +141,7 @@ public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
 	@ParameterizedTest
 	@CsvSource({ "false, 503", "true, 400" })
 	public void testFailureWithoutProgressOrNotTransient(boolean afterFirstPage, int status) {
-		Task task = newTask(Generator.id(), new Identity(), 30);
+		Task task = newTask(30, false);
 		Response stations = successResponse("StationsResultTest.json");
 		Response failure = response(status, "{}");
 		if (afterFirstPage) {
@@ -179,17 +160,14 @@ public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
 	}
 
 	private Task newTask(String bucketId, Identity principal) {
-		return newTask(bucketId, principal, 2);
+		ObjectNode settings = Nodes.newObject().put("marker", DateTime.now(DateTimeZone.UTC).minusDays(2).toString());
+		return manager.newTask(bucketId, principal, settings);
 	}
 
-	private Task newTask(String bucketId, Identity principal, int daysAgo) {
-		return newTask(bucketId, principal, daysAgo, false);
-	}
-
-	private Task newTask(String bucketId, Identity principal, int daysAgo, boolean modules) {
+	private Task newTask(int daysAgo, boolean modules) {
 		ObjectNode settings = Nodes.newObject()
 			.put("marker", DateTime.now(DateTimeZone.UTC).minusDays(daysAgo).toString())
 			.put("modules", modules);
-		return manager.newTask(bucketId, principal, settings);
+		return manager.newTask(Generator.id(), new Identity(), settings);
 	}
 }
