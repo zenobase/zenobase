@@ -97,8 +97,35 @@ public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
 		assertThatThrownBy(() -> manager.execute(task, credentials)).isInstanceOf(InvalidStatusException.class);
 	}
 
+	@Test
+	public void testTransientFailureKeepsFetchedEvents() {
+		Task task = newTask(Generator.id(), new Identity(), 30);
+		givenResponses(
+			credentialsManager,
+			credentials,
+			successResponse("StationsResultTest.json"),
+			successResponse("MeasurementsResultTest-5min.json"),
+			response(503, "{}")
+		);
+
+		Command commands = manager.execute(task, credentials);
+		task = apply(commands, task);
+
+		assertThat(sentRequests(credentialsManager)).hasSize(3);
+		assertThat(events(commands)).hasSize(10);
+		assertThat(task.getStatus()).isEqualTo(Status.SUCCESS);
+		assertThat(task.getMarker()).isEqualTo("1364516161");
+	}
+
 	private Task newTask(String bucketId, Identity principal) {
-		ObjectNode settings = Nodes.newObject().put("marker", DateTime.now(DateTimeZone.UTC).minusDays(2).toString());
+		return newTask(bucketId, principal, 2);
+	}
+
+	private Task newTask(String bucketId, Identity principal, int daysAgo) {
+		ObjectNode settings = Nodes.newObject().put(
+			"marker",
+			DateTime.now(DateTimeZone.UTC).minusDays(daysAgo).toString()
+		);
 		return manager.newTask(bucketId, principal, settings);
 	}
 }

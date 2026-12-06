@@ -7,6 +7,7 @@ import com.zenobase.commands.*;
 import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
 import com.zenobase.tasks.Credentials;
+import com.zenobase.tasks.ExternalServiceErrors;
 import com.zenobase.tasks.OAuthCredentials;
 import com.zenobase.tasks.OAuthTaskManager;
 import com.zenobase.tasks.RateLimiters;
@@ -92,7 +93,16 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 		List<Event> events = new ArrayList<>();
 		while (events.size() < MAX_BATCH_EVENTS && fromSec < toSec) {
 			long windowToSec = Math.min(toSec, fromSec + windowSec);
-			List<Event> page = request.find(Long.toString(fromSec), Long.toString(windowToSec)).getEvents();
+			List<Event> page;
+			try {
+				page = request.find(Long.toString(fromSec), Long.toString(windowToSec)).getEvents();
+			} catch (RuntimeException e) {
+				if (events.isEmpty() || !ExternalServiceErrors.isTransient(e)) {
+					throw e;
+				}
+				logger.warn("Stopping after {} events from {}: {}", events.size(), device.getId(), e.getMessage());
+				break;
+			}
 			events.addAll(page);
 			if (page.isEmpty()) {
 				fromSec = windowToSec;
