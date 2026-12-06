@@ -24,7 +24,7 @@ task starts, passes health checks, then the old task is drained automatically.
     pulumi up
     ```
 
-4. Deploy by triggering the "Deploy" workflow in GitHub Actions for the target branch
+4. Deploy by triggering the "Deploy" workflow in GitHub Actions on `main` (the `prod` environment rejects other branches)
 
 5. Monitor the deployment in the AWS Console (ECS, or CloudWatch Logs)
 
