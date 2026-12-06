@@ -69,6 +69,29 @@ public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
 	}
 
 	@Test
+	public void testHourlyEndsWithLastCompleteHour() {
+		ObjectNode settings = Nodes.newObject()
+			.put("marker", DateTime.now(DateTimeZone.UTC).minusDays(2).toString())
+			.put("hourly", true);
+		Task task = manager.newTask(Generator.id(), new Identity(), settings);
+		givenResponses(
+			credentialsManager,
+			credentials,
+			successResponse("StationsResultTest.json"),
+			successResponse("MeasurementsResultTest-1h.json")
+		);
+
+		Command commands = manager.execute(task, credentials);
+		task = apply(commands, task);
+
+		long end = Long.parseLong(queryParam(sentRequests(credentialsManager).get(1), "date_end"));
+		assertThat(end % 3600).isZero();
+		assertThat(end).isLessThanOrEqualTo(DateTime.now(DateTimeZone.UTC).minusMinutes(15).getMillis() / 1000);
+		assertThat(events(commands)).as("no hour held back").hasSize(16);
+		assertThat(task.getMarker()).isEqualTo("1414450800");
+	}
+
+	@Test
 	public void testNoDevices() {
 		Task task = newTask(Generator.id(), new Identity());
 		String marker = task.getMarker();
