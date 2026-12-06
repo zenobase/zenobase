@@ -20,7 +20,10 @@ import java.util.List;
 import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.scribe.model.OAuthRequest;
+import org.scribe.model.Response;
 import org.scribe.model.Token;
 
 public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
@@ -97,8 +100,74 @@ public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
 		assertThatThrownBy(() -> manager.execute(task, credentials)).isInstanceOf(InvalidStatusException.class);
 	}
 
+	@Test
+	public void testTransientFailureKeepsFetchedEvents() {
+		Task task = newTask(30, true);
+		givenResponses(
+			credentialsManager,
+			credentials,
+			successResponse("StationsResultTest.json"),
+			successResponse("MeasurementsResultTest-5min.json"),
+			response(503, "{}"),
+			successResponse("MeasurementsResultTest-1h.json")
+		);
+
+		Command commands = manager.execute(task, credentials);
+		task = apply(commands, task);
+
+		assertThat(events(commands)).as("the module's later events wait for the next run").hasSize(10);
+		assertThat(task.getStatus()).isEqualTo(Status.SUCCESS);
+		assertThat(task.getMarker()).isEqualTo("1364516161");
+	}
+
+	@Test
+	public void testLaggingModuleDoesNotHoldBackMarker() {
+		Task task = newTask(2, true);
+		givenResponses(
+			credentialsManager,
+			credentials,
+			successResponse("StationsResultTest.json"),
+			successResponse("MeasurementsResultTest-1h.json"),
+			successResponse("MeasurementsResultTest-5min.json")
+		);
+
+		Command commands = manager.execute(task, credentials);
+		task = apply(commands, task);
+
+		assertThat(events(commands)).hasSize(26);
+		assertThat(task.getMarker()).isEqualTo("1414449001");
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "false, 503", "true, 400" })
+	public void testFailureWithoutProgressOrNotTransient(boolean afterFirstPage, int status) {
+		Task task = newTask(30, false);
+		Response stations = successResponse("StationsResultTest.json");
+		Response failure = response(status, "{}");
+		if (afterFirstPage) {
+			givenResponses(
+				credentialsManager,
+				credentials,
+				stations,
+				successResponse("MeasurementsResultTest-5min.json"),
+				failure
+			);
+		} else {
+			givenResponses(credentialsManager, credentials, stations, failure);
+		}
+
+		assertThatThrownBy(() -> manager.execute(task, credentials)).isInstanceOf(InvalidStatusException.class);
+	}
+
 	private Task newTask(String bucketId, Identity principal) {
 		ObjectNode settings = Nodes.newObject().put("marker", DateTime.now(DateTimeZone.UTC).minusDays(2).toString());
 		return manager.newTask(bucketId, principal, settings);
+	}
+
+	private Task newTask(int daysAgo, boolean modules) {
+		ObjectNode settings = Nodes.newObject()
+			.put("marker", DateTime.now(DateTimeZone.UTC).minusDays(daysAgo).toString())
+			.put("modules", modules);
+		return manager.newTask(Generator.id(), new Identity(), settings);
 	}
 }
