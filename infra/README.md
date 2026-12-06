@@ -93,7 +93,7 @@ aws secretsmanager create-secret \
   --region us-east-1
 ```
 
-The ECS task retrieves this secret on startup and writes it to `/etc/app/prod.yaml`.
+ECS injects this secret as the `APPLICATION_CONF` environment variable, which the app reads as YAML config.
 
 ## Bootstrap
 

@@ -11,6 +11,7 @@ import com.zenobase.repositories.UserRepository;
 import com.zenobase.services.Bus;
 import com.zenobase.services.CommandRebuild;
 import com.zenobase.services.CommandReplay;
+import io.helidon.common.media.type.MediaTypes;
 import io.helidon.config.Config;
 import io.helidon.config.ConfigSources;
 import io.helidon.health.HealthCheckResponse;
@@ -56,8 +57,13 @@ public class Main {
 	private Config createConfig() {
 		var start = System.nanoTime();
 		var overridePath = System.getProperty("config.file", "conf/application-local.yaml");
-		var config = Config.builder()
-			.addSource(ConfigSources.environmentVariables())
+		var builder = Config.builder().addSource(ConfigSources.environmentVariables());
+		// ECS injects the secret config as an env var; read it directly rather than writing it to disk
+		var secretConfig = System.getenv("APPLICATION_CONF");
+		if (secretConfig != null && !secretConfig.isBlank()) {
+			builder.addSource(ConfigSources.create(secretConfig, MediaTypes.APPLICATION_YAML));
+		}
+		var config = builder
 			.addSource(ConfigSources.file(overridePath).optional())
 			.addSource(ConfigSources.classpath("application.yaml"))
 			.build();

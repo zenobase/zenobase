@@ -6,14 +6,19 @@ COPY target/zenobase.jar /app/zenobase.jar
 COPY target/libs/ /app/libs/
 COPY docker/config/logback.xml /etc/app/logback.xml
 
-RUN mkdir -p /etc/app && chown -R app:app /etc/app
-
-COPY docker/entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
-
 WORKDIR /app
 USER app
 
-ENTRYPOINT ["/app/entrypoint.sh"]
+# The root filesystem is read-only in ECS; /tmp stays writable (AWS CRT extracts its native library there).
+# Declared as a volume so ECS copies the image's /tmp (mode 1777) into the task's bind mount.
+VOLUME ["/tmp"]
+
+ENTRYPOINT ["java", \
+    "-Dconfig.file=/etc/app/prod.yaml", \
+    "-Duser.timezone=UTC", \
+    "-Dlogback.configurationFile=/etc/app/logback.xml", \
+    "-XX:+UseContainerSupport", \
+    "-XX:MaxRAMPercentage=75.0", \
+    "-jar", "/app/zenobase.jar"]
 
 EXPOSE 9000
