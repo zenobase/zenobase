@@ -264,6 +264,51 @@ new aws.ecr.LifecyclePolicy("zenobase-api-lifecycle", {
     }),
 });
 
+// ---------- S3 buckets ----------
+
+const denyInsecureTransport = (bucketArn: string) => ({
+    Sid: "DenyInsecureTransport",
+    Effect: "Deny",
+    Principal: "*",
+    Action: "s3:*",
+    Resource: [bucketArn, `${bucketArn}/*`],
+    Condition: { Bool: { "aws:SecureTransport": "false" } },
+});
+
+const snapshotsBucket = new aws.s3.Bucket("zeno-snapshots", {
+    bucket: "zeno-snapshots",
+}, { import: "zeno-snapshots", protect: true, retainOnDelete: true });
+
+new aws.s3.BucketOwnershipControls("zeno-snapshots-ownership", {
+    bucket: snapshotsBucket.id,
+    rule: { objectOwnership: "BucketOwnerEnforced" },
+});
+
+const snapshotsVersioning = new aws.s3.BucketVersioning("zeno-snapshots-versioning", {
+    bucket: snapshotsBucket.id,
+    versioningConfiguration: { status: "Enabled" },
+});
+
+new aws.s3.BucketLifecycleConfiguration("zeno-snapshots-lifecycle", {
+    bucket: snapshotsBucket.id,
+    rules: [{
+        id: "expire-noncurrent",
+        status: "Enabled",
+        filter: {},
+        expiration: { expiredObjectDeleteMarker: true },
+        noncurrentVersionExpiration: { noncurrentDays: 14 },
+        abortIncompleteMultipartUpload: { daysAfterInitiation: 7 },
+    }],
+}, { dependsOn: [snapshotsVersioning] });
+
+new aws.s3.BucketPolicy("zeno-snapshots-policy", {
+    bucket: snapshotsBucket.id,
+    policy: snapshotsBucket.arn.apply(arn => JSON.stringify({
+        Version: "2012-10-17",
+        Statement: [denyInsecureTransport(arn)],
+    })),
+});
+
 // ---------- OpenSearch Service ----------
 
 const osLogGroup = new aws.cloudwatch.LogGroup("zenobase-opensearch-logs", {
@@ -366,17 +411,14 @@ const osDomain = new aws.opensearch.Domain(`zenobase-os-${opensearchDomain}`, {
 
 new aws.iam.RolePolicy("zenobase-os-snapshot-policy", {
     role: osSnapshotRole.id,
-    policy: JSON.stringify({
+    policy: snapshotsBucket.arn.apply(arn => JSON.stringify({
         Version: "2012-10-17",
         Statement: [{
             Effect: "Allow",
             Action: ["s3:GetObject", "s3:PutObject", "s3:ListBucket", "s3:DeleteObject"],
-            Resource: [
-                "arn:aws:s3:::zeno-snapshots",
-                "arn:aws:s3:::zeno-snapshots/*",
-            ],
+            Resource: [arn, `${arn}/*`],
         }],
-    }),
+    })),
 });
 
 new aws.iam.RolePolicy("zenobase-bastion-opensearch", {
@@ -484,14 +526,7 @@ const albLogsBucketPolicy = new aws.s3.BucketPolicy("zenobase-lb-logs-policy", {
                     Action: "s3:PutObject",
                     Resource: `${bucketArn}/*`,
                 },
-                {
-                    Sid: "DenyInsecureTransport",
-                    Effect: "Deny",
-                    Principal: "*",
-                    Action: "s3:*",
-                    Resource: [bucketArn, `${bucketArn}/*`],
-                    Condition: { Bool: { "aws:SecureTransport": "false" } },
-                },
+                denyInsecureTransport(bucketArn),
             ],
         }),
     ),
