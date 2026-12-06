@@ -275,7 +275,6 @@ const denyInsecureTransport = (bucketArn: string) => ({
     Condition: { Bool: { "aws:SecureTransport": "false" } },
 });
 
-// OpenSearch manual snapshots: the only recovery path for the single-node domain.
 const snapshotsBucket = new aws.s3.Bucket("zeno-snapshots", {
     bucket: "zeno-snapshots",
 }, { import: "zeno-snapshots", protect: true, retainOnDelete: true });
