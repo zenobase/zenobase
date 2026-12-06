@@ -47,7 +47,7 @@ jobs:
                   flags: backend
 
             - name: Configure AWS credentials
-              uses: aws-actions/configure-aws-credentials@v6.3.0
+              uses: aws-actions/configure-aws-credentials@v6.3.2
               with:
                   role-to-assume: ${{ vars.AWS_ROLE_ARN }}
                   aws-region: ${{ env.AWS_REGION }}
