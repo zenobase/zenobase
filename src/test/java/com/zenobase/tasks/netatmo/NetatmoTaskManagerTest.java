@@ -20,7 +20,10 @@ import java.util.List;
 import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.scribe.model.OAuthRequest;
+import org.scribe.model.Response;
 import org.scribe.model.Token;
 
 public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
@@ -115,6 +118,27 @@ public class NetatmoTaskManagerTest extends TaskManagerTestSupport {
 		assertThat(events(commands)).hasSize(10);
 		assertThat(task.getStatus()).isEqualTo(Status.SUCCESS);
 		assertThat(task.getMarker()).isEqualTo("1364516161");
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "false, 503", "true, 400" })
+	public void testFailureWithoutProgressOrNotTransient(boolean afterFirstPage, int status) {
+		Task task = newTask(Generator.id(), new Identity(), 30);
+		Response stations = successResponse("StationsResultTest.json");
+		Response failure = response(status, "{}");
+		if (afterFirstPage) {
+			givenResponses(
+				credentialsManager,
+				credentials,
+				stations,
+				successResponse("MeasurementsResultTest-5min.json"),
+				failure
+			);
+		} else {
+			givenResponses(credentialsManager, credentials, stations, failure);
+		}
+
+		assertThatThrownBy(() -> manager.execute(task, credentials)).isInstanceOf(InvalidStatusException.class);
 	}
 
 	private Task newTask(String bucketId, Identity principal) {
