@@ -850,10 +850,10 @@ if (alarmEmail) {
     });
 }
 
-new aws.cloudwatch.MetricAlarm("zenobase-unhealthy-hosts", {
-    alarmDescription: "ALB has unhealthy targets",
+new aws.cloudwatch.MetricAlarm("zenobase-no-healthy-hosts", {
+    alarmDescription: "ALB has no healthy targets",
     namespace: "AWS/ApplicationELB",
-    metricName: "UnHealthyHostCount",
+    metricName: "HealthyHostCount",
     dimensions: {
         LoadBalancer: alb.arnSuffix,
         TargetGroup: tg.arnSuffix,
@@ -862,7 +862,7 @@ new aws.cloudwatch.MetricAlarm("zenobase-unhealthy-hosts", {
     period: 60,
     evaluationPeriods: 3,
     threshold: 1,
-    comparisonOperator: "GreaterThanOrEqualToThreshold",
+    comparisonOperator: "LessThanThreshold",
     treatMissingData: "breaching",
     alarmActions: [alarmTopic.arn],
 });
