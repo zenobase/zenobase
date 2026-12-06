@@ -87,12 +87,16 @@ public class OpenGraphControllerTest extends ControllerTestSupport {
 		}
 	}
 
-	/** Serves a title followed by filler, recording how much was written before the client hung up. */
+	/** Serves a title behind a large script, then filler, recording how much was written before the client hung up. */
 	private static HttpHandler largeBody(String type) {
 		return exchange -> {
 			exchange.getResponseHeaders().set("Content-Type", type);
 			exchange.sendResponseHeaders(200, LARGE_BODY_BYTES);
-			byte[] head = "<html><head><title>Large</title></head><body>".getBytes();
+			byte[] head = (
+				"<html><head><script>" +
+				"x".repeat(2 * 1024 * 1024) +
+				"</script><title>Large</title></head><body>"
+			).getBytes();
 			byte[] chunk = new byte[64 * 1024];
 			long written = 0;
 			try (var out = exchange.getResponseBody()) {

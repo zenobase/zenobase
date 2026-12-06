@@ -47,7 +47,8 @@ public class OpenGraphController extends ControllerSupport {
 	private static final Duration TIMEOUT = Duration.ofSeconds(5);
 	private static final int MAX_REDIRECTS = 5;
 	private static final long DEADLINE_SECONDS = 10;
-	private static final int MAX_BYTES = 512 * 1024;
+	/** Some pages (e.g. Google Photos albums) put over 1 MB of inline script ahead of the title. */
+	private static final int MAX_BYTES = 4 * 1024 * 1024;
 	private static final Set<String> HTML_TYPES = Set.of("text/html", "application/xhtml+xml");
 
 	/** Runs each fetch on its own virtual thread, so the deadline can interrupt it (which closes the socket). */
