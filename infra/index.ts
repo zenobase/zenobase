@@ -113,7 +113,6 @@ const subnetA = new aws.ec2.Subnet("zenobase-subnet-a", {
     vpcId: vpc.id,
     cidrBlock: "10.0.1.0/24",
     availabilityZone: `${region}a`,
-    mapPublicIpOnLaunch: true,
     tags: { Name: "zenobase-a" },
 });
 
@@ -121,7 +120,6 @@ const subnetB = new aws.ec2.Subnet("zenobase-subnet-b", {
     vpcId: vpc.id,
     cidrBlock: "10.0.2.0/24",
     availabilityZone: `${region}b`,
-    mapPublicIpOnLaunch: true,
     tags: { Name: "zenobase-b" },
 });
 
@@ -133,6 +131,25 @@ new aws.ec2.RouteTableAssociation("zenobase-rta-a", {
 new aws.ec2.RouteTableAssociation("zenobase-rta-b", {
     subnetId: subnetB.id,
     routeTableId: publicRouteTable.id,
+});
+
+// Security groups do the real filtering; this keeps the internet off everything except HTTPS
+// and return traffic. Ephemeral ports start at 32768 (Linux default) so 22 and 3389 stay closed.
+new aws.ec2.DefaultNetworkAcl("zenobase-default-acl", {
+    defaultNetworkAclId: vpc.defaultNetworkAclId,
+    subnetIds: [subnetA.id, subnetB.id],
+    ingress: [
+        { ruleNo: 100, action: "allow", protocol: "-1", fromPort: 0, toPort: 0, cidrBlock: vpc.cidrBlock },
+        { ruleNo: 110, action: "allow", protocol: "tcp", fromPort: 443, toPort: 443, cidrBlock: "0.0.0.0/0" },
+        { ruleNo: 120, action: "allow", protocol: "tcp", fromPort: 32768, toPort: 65535, cidrBlock: "0.0.0.0/0" },
+        { ruleNo: 130, action: "allow", protocol: "udp", fromPort: 32768, toPort: 65535, cidrBlock: "0.0.0.0/0" },
+        // ICMP "fragmentation needed", for path MTU discovery
+        { ruleNo: 140, action: "allow", protocol: "icmp", fromPort: 0, toPort: 0, icmpType: 3, icmpCode: 4, cidrBlock: "0.0.0.0/0" },
+    ],
+    egress: [
+        { ruleNo: 100, action: "allow", protocol: "-1", fromPort: 0, toPort: 0, cidrBlock: "0.0.0.0/0" },
+    ],
+    tags: { Name: "zenobase" },
 });
 
 // ---------- Security Groups ----------
@@ -233,6 +250,7 @@ if (bastionEnabled) {
         instanceType: "t4g.nano",
         subnetId: subnetA.id,
         vpcSecurityGroupIds: [bastionSg.id],
+        associatePublicIpAddress: true, // reaches SSM through the internet gateway
         iamInstanceProfile: bastionInstanceProfile.name,
         tags: { Name: "zenobase-bastion" },
     });
