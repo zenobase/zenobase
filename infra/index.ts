@@ -113,7 +113,6 @@ const subnetA = new aws.ec2.Subnet("zenobase-subnet-a", {
     vpcId: vpc.id,
     cidrBlock: "10.0.1.0/24",
     availabilityZone: `${region}a`,
-    mapPublicIpOnLaunch: true,
     tags: { Name: "zenobase-a" },
 });
 
@@ -121,7 +120,6 @@ const subnetB = new aws.ec2.Subnet("zenobase-subnet-b", {
     vpcId: vpc.id,
     cidrBlock: "10.0.2.0/24",
     availabilityZone: `${region}b`,
-    mapPublicIpOnLaunch: true,
     tags: { Name: "zenobase-b" },
 });
 
@@ -133,6 +131,22 @@ new aws.ec2.RouteTableAssociation("zenobase-rta-a", {
 new aws.ec2.RouteTableAssociation("zenobase-rta-b", {
     subnetId: subnetB.id,
     routeTableId: publicRouteTable.id,
+});
+
+// Security groups do the filtering; the NACL only blocks SSH and RDP.
+new aws.ec2.DefaultNetworkAcl("zenobase-default-acl", {
+    defaultNetworkAclId: vpc.defaultNetworkAclId,
+    ingress: [
+        { ruleNo: 100, action: "deny", protocol: "tcp", fromPort: 22, toPort: 22, cidrBlock: "0.0.0.0/0" },
+        { ruleNo: 110, action: "deny", protocol: "tcp", fromPort: 3389, toPort: 3389, cidrBlock: "0.0.0.0/0" },
+        { ruleNo: 120, action: "allow", protocol: "tcp", fromPort: 0, toPort: 65535, cidrBlock: "0.0.0.0/0" },
+        { ruleNo: 130, action: "allow", protocol: "udp", fromPort: 0, toPort: 65535, cidrBlock: "0.0.0.0/0" },
+        { ruleNo: 140, action: "allow", protocol: "icmp", fromPort: 0, toPort: 0, icmpType: -1, icmpCode: -1, cidrBlock: "0.0.0.0/0" },
+    ],
+    egress: [
+        { ruleNo: 100, action: "allow", protocol: "-1", fromPort: 0, toPort: 0, cidrBlock: "0.0.0.0/0" },
+    ],
+    tags: { Name: "zenobase" },
 });
 
 // ---------- Security Groups ----------
@@ -233,6 +247,7 @@ if (bastionEnabled) {
         instanceType: "t4g.nano",
         subnetId: subnetA.id,
         vpcSecurityGroupIds: [bastionSg.id],
+        associatePublicIpAddress: true, // reaches SSM through the internet gateway
         iamInstanceProfile: bastionInstanceProfile.name,
         tags: { Name: "zenobase-bastion" },
     });
