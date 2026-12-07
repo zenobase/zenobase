@@ -47,7 +47,12 @@ abstract class GoogleHealthResultSupport {
 				try {
 					event = toEvent(item);
 				} catch (IllegalArgumentException e) {
-					logger.warn("Skipping malformed Google Health data point: {}", item, e);
+					// Log only the resource name and error type: the data point itself is health data
+					logger.warn(
+						"Skipping malformed Google Health data point {}: {}",
+						item.path("name").asText(field),
+						e.getClass().getSimpleName()
+					);
 					continue;
 				}
 				if (event != null) {
