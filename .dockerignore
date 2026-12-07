@@ -1,5 +1,4 @@
 *
 !docker/config/logback.xml
-!docker/entrypoint.sh
 !target/zenobase.jar
 !target/libs/

@@ -810,6 +810,7 @@ const taskDefinition = new aws.ecs.TaskDefinition("zenobase-task", {
             name: "api",
             image: `${repoUrl}:${imageTag}`,
             essential: true,
+            readonlyRootFilesystem: true,
             portMappings: [{ containerPort: 9000, protocol: "tcp" }],
             environment: [
                 { name: "AWS_REGION", value: region },
