@@ -13,7 +13,7 @@ The Pulumi program in this directory manages the following AWS resources:
 - S3 buckets for storing ALB logs and OpenSearch snapshots
 - (Transient) EC2 bastion instances, used for troubleshooting
 
-Account-level resources shared with the frontend (IAM users and OIDC provider, Route 53 zone, ACM certificate, SES identities, CloudTrail, AWS Config, GuardDuty) are managed in [zenobase-infra](https://github.com/zenobase/zenobase-infra).
+Account-level resources shared with the frontend (IAM users and OIDC provider, Route 53 zone, ACM certificate, SES identities, CloudTrail, AWS Config, GuardDuty) are managed in [zenobase-infra](https://github.com/zenobase/zenobase-infra), which also documents the [Auth0 tenant](https://github.com/zenobase/zenobase-infra/tree/main/auth0).
 
 ## Prerequisites
 
