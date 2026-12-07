@@ -28,12 +28,10 @@ public class GoogleHealthApi extends DefaultApi20 {
 	 * scopes (e.g. {@code .location}, {@code .settings}) — add those here when we introduce tasks that need them.
 	 */
 	private static final String SCOPE = Joiner.on(' ').join(
-		"https://www.googleapis.com/auth/userinfo.email",
 		"https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly",
 		"https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly",
 		"https://www.googleapis.com/auth/googlehealth.sleep.readonly",
-		"https://www.googleapis.com/auth/googlehealth.nutrition.readonly",
-		"https://www.googleapis.com/auth/googlehealth.profile.readonly"
+		"https://www.googleapis.com/auth/googlehealth.nutrition.readonly"
 	);
 
 	private static final String AUTHORIZE_URL =
