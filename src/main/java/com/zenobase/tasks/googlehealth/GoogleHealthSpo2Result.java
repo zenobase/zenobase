@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
 import com.zenobase.models.Percentage;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import org.joda.time.DateTimeZone;
@@ -22,8 +23,8 @@ class GoogleHealthSpo2Result extends GoogleHealthResultSupport {
 	List<Event> getEvents() {
 		List<Event> events = new ArrayList<>();
 		for (JsonNode item : node.path("dailyOxygenSaturationValues")) {
-			int percent = item.path("percent").asInt();
-			if (percent <= 0) {
+			BigDecimal percent = item.path("percent").decimalValue();
+			if (percent.signum() <= 0) {
 				continue;
 			}
 			Event event = new Event();

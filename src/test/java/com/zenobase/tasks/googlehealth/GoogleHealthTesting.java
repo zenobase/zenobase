@@ -15,8 +15,7 @@ import org.junit.jupiter.api.Test;
  *
  * If {@code oauth.token} is not supplied, the test prints an authorization URL and waits on STDIN for the full callback
  * URL (including the {@code code} query parameter) so it can exchange it. See {@link TaskTestingSupport} for details.
- * All but the first test are {@link Disabled} by default to keep the default local test run cheap — enable the ones
- * you're iterating on.
+ * Enable the tests you're iterating on.
  */
 public class GoogleHealthTesting extends TaskTestingSupport {
 

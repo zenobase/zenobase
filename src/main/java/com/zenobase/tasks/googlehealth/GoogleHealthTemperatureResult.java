@@ -6,9 +6,9 @@ import com.zenobase.common.Units;
 import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import javax.measure.quantity.Temperature;
 import javax.measure.unit.Unit;
 import org.joda.time.DateTimeZone;
@@ -45,8 +45,10 @@ class GoogleHealthTemperatureResult extends GoogleHealthResultSupport {
 			event.setValue(Event.TAG, tag != null ? tag : "temperature");
 			event.setValue(Event.TIMESTAMP, dateTimeValue(item.path("startTime"), timezone));
 			Unit<Temperature> unit = metric ? Units.C : Units.F;
-			BigDecimal converted = Objects.requireNonNull(Measures.convert(celsius.doubleValue(), unit));
-			event.setValue(Event.TEMPERATURE, Measures.valueOf(converted, unit));
+			event.setValue(
+				Event.TEMPERATURE,
+				Measures.round(Measures.valueOf(celsius, Units.C).to(unit, new MathContext(5)), 3)
+			);
 			event.setValue(Event.AUTHOR, author);
 			setSources(event, item.path("origin"));
 			events.add(event);

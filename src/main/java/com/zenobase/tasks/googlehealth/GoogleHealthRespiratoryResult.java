@@ -24,14 +24,14 @@ class GoogleHealthRespiratoryResult extends GoogleHealthResultSupport {
 	List<Event> getEvents() {
 		List<Event> events = new ArrayList<>();
 		for (JsonNode item : node.path("respiratoryRateValues")) {
-			int rate = item.path("breathsPerMinute").asInt();
-			if (rate <= 0) {
+			BigDecimal rate = item.path("breathsPerMinute").decimalValue();
+			if (rate.signum() <= 0) {
 				continue;
 			}
 			Event event = new Event();
 			event.setValue(Event.TAG, tag != null ? tag : "respiration");
 			event.setValue(Event.TIMESTAMP, dateTimeValue(item.path("startTime"), timezone));
-			event.setValue(Event.FREQUENCY, Measures.valueOf(BigDecimal.valueOf(rate), Units.BPM));
+			event.setValue(Event.FREQUENCY, Measures.valueOf(rate, Units.BPM));
 			event.setValue(Event.AUTHOR, author);
 			setSources(event, item.path("origin"));
 			events.add(event);

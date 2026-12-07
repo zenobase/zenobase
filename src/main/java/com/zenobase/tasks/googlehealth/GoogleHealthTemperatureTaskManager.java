@@ -1,15 +1,12 @@
 package com.zenobase.tasks.googlehealth;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.google.common.base.MoreObjects;
 import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
 import com.zenobase.tasks.OAuthCredentials;
 import com.zenobase.tasks.Task;
 import jakarta.inject.Inject;
-import java.util.ArrayList;
 import java.util.List;
-import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
 
 public class GoogleHealthTemperatureTaskManager extends GoogleHealthTaskManagerSupport<GoogleHealthTemperatureTask> {
@@ -21,28 +18,22 @@ public class GoogleHealthTemperatureTaskManager extends GoogleHealthTaskManagerS
 
 	@Override
 	public Task newTask(String bucketId, Identity principal, ObjectNode settings) {
-		DateTimeZone zone = DateTimeZone.forID(MoreObjects.firstNonNull(settings.path("timezone").textValue(), "UTC"));
-		DateTime begin = DateTime.parse(settings.path("marker").textValue()).withZoneRetainFields(zone);
+		DateTimeZone zone = timezone(settings);
 		boolean metric = settings.path("metric").booleanValue();
-		String tag = MoreObjects.firstNonNull(settings.path("tag").textValue(), "temperature");
-		return new GoogleHealthTemperatureTask(bucketId, principal, zone, metric, tag, begin.toString());
+		String tag = tag(settings, "temperature");
+		return new GoogleHealthTemperatureTask(bucketId, principal, zone, metric, tag, marker(settings, zone));
 	}
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthTemperatureTask task, OAuthCredentials credentials) {
-		List<Event> events = new ArrayList<>();
-		TimeRange range = rangeFor(task);
-		paginate(credentials, "dailySleepTemperatureDerivation:list", range.startTime(), range.endTime(), page -> {
-			GoogleHealthTemperatureResult result = new GoogleHealthTemperatureResult(
+		return paginate(credentials, task, "dailySleepTemperatureDerivation:list", page ->
+			new GoogleHealthTemperatureResult(
 				page,
 				task.getTag(),
 				task.getPrincipal(),
 				task.getTimezone(),
 				task.isMetric()
-			);
-			events.addAll(result.getEvents());
-			return result.getNextPageToken();
-		});
-		return events;
+			).getEvents()
+		);
 	}
 }

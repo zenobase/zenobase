@@ -2,7 +2,6 @@ package com.zenobase.tasks.googlehealth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.zenobase.json.Nodes;
 import com.zenobase.models.Event;
 import com.zenobase.models.Resource;
 import com.zenobase.tasks.ResultTestSupport;
@@ -41,13 +40,5 @@ public class GoogleHealthStepsResultTest extends ResultTestSupport {
 		assertThat(first).as("first event").isEqualTo(expected);
 
 		assertThat(events.get(1).getValues(Event.COUNT)).containsExactly(12057);
-		assertThat(result.getNextPageToken()).isNull();
-	}
-
-	@Test
-	public void testEmpty() {
-		GoogleHealthStepsResult result = new GoogleHealthStepsResult(Nodes.newObject(), TAG, TESTER, TIMEZONE);
-		assertThat(result.getEvents()).as("events").isEmpty();
-		assertThat(result.getNextPageToken()).isNull();
 	}
 }

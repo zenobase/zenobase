@@ -54,8 +54,8 @@ class GoogleHealthWeightResult extends GoogleHealthResultSupport {
 	List<Event> getBodyFatEvents() {
 		List<Event> events = new ArrayList<>();
 		for (JsonNode item : node.path("bodyFatRollupValues")) {
-			int percent = item.path("percent").asInt();
-			if (percent <= 0) {
+			BigDecimal percent = item.path("percent").decimalValue();
+			if (percent.signum() <= 0) {
 				continue;
 			}
 			Event event = baseEvent(item);
