@@ -1,21 +1,18 @@
 # Zenobase API
 
-Java / Helidon SE backend. Frontend: [zenobase/zenobase-web](https://github.com/zenobase/zenobase-web). See [README.md](README.md) and [RUNBOOK.md](RUNBOOK.md).
+Frontend: [zenobase/zenobase-web](https://github.com/zenobase/zenobase-web). Operations (secrets, rollbacks, migrations, backups): [RUNBOOK.md](RUNBOOK.md).
 
-## Build and test
+## Testing
 
-- JDK version: `maven.compiler.source` in `pom.xml`. Use the Maven wrapper: `./mvnw`.
-- `./mvnw compile` also runs Error Prone static analysis.
-- `./mvnw test` runs unit tests. `./mvnw verify` also runs integration tests (JUnit tag `integration`), which start OpenSearch with Testcontainers and need a running Docker daemon.
-- CI runs `./mvnw -B spotless:check verify` on pull requests.
+`./mvnw test` runs unit tests only. `./mvnw verify` also runs integration tests (JUnit tag `integration`), which start OpenSearch with Testcontainers and need a running Docker daemon.
 
 ## Formatting
 
-After the last Java edit, run `./mvnw spotless:apply`, optionally combined with another goal (e.g. `./mvnw spotless:apply test`). It runs Prettier with `prettier-plugin-java` and needs Node.js on the `PATH`.
+After the last Java edit, run `./mvnw spotless:apply` (e.g. `./mvnw spotless:apply test`). CI fails on unformatted code.
 
-## Running and deployment
+## Deployment
 
-`./run.sh` builds and starts the backend in local containers, with OpenSearch and localauth0. Merging to `main` builds the image and pushes it to ECR; deploying it to ECS is a manual run of the Deploy workflow. Infra changes in `infra/` (Pulumi, with a mandatory policy pack in `infra/policy/`) are deployed by hand with `./deploy.sh`; never run `./deploy.sh`, `pulumi up` or the Deploy workflow yourself.
+Merging to `main` builds the image and pushes it to ECR but doesn't deploy it; deploying to ECS is a manual run of the Deploy workflow. Infra changes in `infra/` are deployed by hand with `./deploy.sh` (`pulumi up` on the `prod` stack). Never run `./deploy.sh`, `pulumi up` or the Deploy workflow yourself.
 
 ## Git
 
