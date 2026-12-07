@@ -49,6 +49,7 @@ services:
         container_name: zenobase-helidon
         image: zenobase-helidon:latest
         pull_policy: never
+        read_only: true
         build:
             context: .
             dockerfile: docker/Dockerfile
