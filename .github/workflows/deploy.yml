@@ -17,6 +17,7 @@ env:
 jobs:
     deploy:
         runs-on: ubuntu-26.04
+        environment: prod
         steps:
             - uses: actions/checkout@v7
 
