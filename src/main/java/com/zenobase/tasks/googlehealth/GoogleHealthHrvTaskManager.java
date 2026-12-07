@@ -25,8 +25,12 @@ public class GoogleHealthHrvTaskManager extends GoogleHealthTaskManagerSupport<G
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthHrvTask task, OAuthCredentials credentials) {
-		return paginate(credentials, task, "dailyHeartRateVariability:list", page ->
-			new GoogleHealthHrvResult(page, task.getTag(), task.getPrincipal(), task.getTimezone()).getEvents()
+		return listSinceDate(
+			credentials,
+			task,
+			"daily-heart-rate-variability",
+			"daily_heart_rate_variability.date",
+			new GoogleHealthHrvResult(task.getTag(), task.getPrincipal(), task.getTimezone())
 		);
 	}
 }

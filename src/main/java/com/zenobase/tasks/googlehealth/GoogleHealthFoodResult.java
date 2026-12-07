@@ -7,46 +7,33 @@ import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
-import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Parses responses from {@code nutrition:list}. Each entry is a logged nutrition/meal with a timestamp, a kilocalorie
- * value under {@code totalCalories}, and an optional {@code name} / {@code mealType}.
- */
+/** Parses {@code nutrition-log} entries: {@code energy.kcal}, tagged with the food and meal type. */
 class GoogleHealthFoodResult extends GoogleHealthResultSupport {
 
-	GoogleHealthFoodResult(JsonNode node, @Nullable String tag, Identity author, DateTimeZone timezone) {
-		super(node, tag, author, timezone);
+	GoogleHealthFoodResult(@Nullable String tag, Identity author, DateTimeZone timezone) {
+		super(tag, author, timezone);
 	}
 
-	List<Event> getEvents() {
-		List<Event> events = new ArrayList<>();
-		for (JsonNode item : node.path("nutritionLogValues")) {
-			DateTime timestamp = dateTimeValue(item.path("startTime"), timezone);
-			Event event = new Event();
-			event.addValue(Event.TAG, tag != null ? tag : "food");
-			String name = item.path("name").textValue();
-			if (name != null && !name.isEmpty()) {
-				event.addValue(Event.TAG, name.toLowerCase(Locale.ROOT));
-			}
-			String mealType = item.path("mealType").textValue();
-			if (mealType != null && !mealType.isEmpty()) {
-				event.addValue(Event.TAG, mealType.toLowerCase(Locale.ROOT));
-			}
-			event.setValue(Event.TIMESTAMP, timestamp);
-			BigDecimal kcal = item.path("totalCalories").path("kilocalories").decimalValue();
-			if (kcal.signum() > 0) {
-				event.setValue(Event.ENERGY, Measures.valueOf(kcal.setScale(0, RoundingMode.HALF_UP), Units.KCAL));
-			}
-			event.setValue(Event.AUTHOR, author);
-			setSources(event, item.path("origin"));
-			events.add(event);
+	@Override
+	protected Event toEvent(JsonNode item) {
+		JsonNode log = item.path("nutritionLog");
+		Event event = newEvent(dateTimeValue(log.path("interval").path("startTime")), null);
+		String food = log.path("foodDisplayName").asText(log.path("food").asText());
+		if (!food.isEmpty()) {
+			event.addValue(Event.TAG, food.toLowerCase(Locale.ROOT));
 		}
-		return events;
+		String meal = log.path("mealType").asText();
+		if (!meal.isEmpty()) {
+			event.addValue(Event.TAG, meal.toLowerCase(Locale.ROOT).replace('_', ' '));
+		}
+		BigDecimal kcal = positiveValue(log.path("energy").path("kcal"));
+		if (kcal != null) {
+			event.setValue(Event.ENERGY, Measures.valueOf(kcal.setScale(0, RoundingMode.HALF_UP), Units.KCAL));
+		}
+		return event;
 	}
 }

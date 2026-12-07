@@ -26,14 +26,12 @@ public class GoogleHealthTemperatureTaskManager extends GoogleHealthTaskManagerS
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthTemperatureTask task, OAuthCredentials credentials) {
-		return paginate(credentials, task, "dailySleepTemperatureDerivation:list", page ->
-			new GoogleHealthTemperatureResult(
-				page,
-				task.getTag(),
-				task.getPrincipal(),
-				task.getTimezone(),
-				task.isMetric()
-			).getEvents()
+		return listSinceDate(
+			credentials,
+			task,
+			"daily-sleep-temperature-derivations",
+			"daily_sleep_temperature_derivations.date",
+			new GoogleHealthTemperatureResult(task.getTag(), task.getPrincipal(), task.getTimezone(), task.isMetric())
 		);
 	}
 }

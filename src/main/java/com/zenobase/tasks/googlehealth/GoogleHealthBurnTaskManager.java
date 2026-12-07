@@ -26,9 +26,9 @@ public class GoogleHealthBurnTaskManager extends GoogleHealthTaskManagerSupport<
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthBurnTask task, OAuthCredentials credentials) {
-		String resource = task.isHourly() ? "totalCalories:list" : "totalCalories:dailyRollup";
-		return paginate(credentials, task, resource, page ->
-			new GoogleHealthBurnResult(page, task.getTag(), task.getPrincipal(), task.getTimezone()).getEvents()
-		);
+		var parser = new GoogleHealthBurnResult(task.getTag(), task.getPrincipal(), task.getTimezone());
+		return task.isHourly()
+			? hourlyRollUp(credentials, task, "total-calories", parser)
+			: dailyRollUp(credentials, task, "total-calories", parser);
 	}
 }

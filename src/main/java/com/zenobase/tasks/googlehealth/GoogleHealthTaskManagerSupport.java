@@ -9,6 +9,7 @@ import com.zenobase.commands.CompoundCommand;
 import com.zenobase.commands.CreateEventsCommand;
 import com.zenobase.commands.UpdateCredentialsCommand;
 import com.zenobase.commands.UpdateTaskCommand;
+import com.zenobase.json.Nodes;
 import com.zenobase.models.Event;
 import com.zenobase.tasks.Credentials;
 import com.zenobase.tasks.OAuthCredentials;
@@ -17,18 +18,25 @@ import com.zenobase.tasks.Task;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
+import org.joda.time.LocalDate;
 import org.jspecify.annotations.Nullable;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
-/** Shared plumbing for Google Health API tasks: token refresh, pagination, and the command that stores events. */
+/**
+ * Shared plumbing for Google Health API tasks: token refresh, the list and rollup requests, pagination, and the command
+ * that stores events.
+ *
+ * @see <a href="https://developers.google.com/health/reference/rest/v4/users.dataTypes.dataPoints">dataPoints</a>
+ */
 abstract class GoogleHealthTaskManagerSupport<T extends GoogleHealthTaskSupport> extends OAuthTaskManager {
 
-	protected static final String BASE_URL = "https://health.googleapis.com/v4/users/me/";
+	private static final String BASE_URL = "https://health.googleapis.com/v4/users/me/dataTypes/";
 
 	private final Class<T> taskClass;
 
@@ -48,35 +56,141 @@ abstract class GoogleHealthTaskManagerSupport<T extends GoogleHealthTaskSupport>
 			reauthorize(credentials);
 		}
 		T typed = task.as(taskClass);
-		List<Event> events = createEvents(typed, credentials);
+		DateTime from = from(typed);
+		List<Event> events = new ArrayList<>(createEvents(typed, credentials));
+		// Date-granular filters return the marker's whole day again, so drop what an earlier run imported
+		events.removeIf(event ->
+			getEnd(event)
+				.filter(end -> !end.isBefore(from))
+				.isEmpty()
+		);
 		return createCommand(typed, credentials, events, token);
 	}
 
 	protected abstract List<Event> createEvents(T task, OAuthCredentials credentials);
 
-	/** Fetches every page of {@code resource} from the task's marker until now. */
-	protected List<Event> paginate(
+	/** Lists data points whose {@code field} is at or after the marker, e.g. {@code weight.sample_time.physical_time}. */
+	protected List<Event> listSince(
 		OAuthCredentials credentials,
 		T task,
-		String resource,
-		Function<ObjectNode, List<Event>> parser
+		String dataType,
+		String field,
+		GoogleHealthResultSupport parser
 	) {
-		String startTime = Objects.requireNonNull(task.getFrom(), "task has no marker").toString();
-		String endTime = DateTime.now(DateTimeZone.UTC).toString();
-		List<Event> events = new ArrayList<>();
-		String pageToken = null;
-		do {
-			var request = new OAuthRequest(Verb.GET, BASE_URL + resource);
-			request.addQuerystringParameter("startTime", startTime);
-			request.addQuerystringParameter("endTime", endTime);
+		return list(credentials, dataType, field + " >= \"" + from(task).withZone(DateTimeZone.UTC) + "\"", parser);
+	}
+
+	/** Lists data points whose civil date {@code field} is on or after the marker's date, e.g. daily summaries. */
+	protected List<Event> listSinceDate(
+		OAuthCredentials credentials,
+		T task,
+		String dataType,
+		String field,
+		GoogleHealthResultSupport parser
+	) {
+		LocalDate date = from(task).withZone(task.getTimezone()).toLocalDate();
+		return list(credentials, dataType, field + " >= \"" + date + "\"", parser);
+	}
+
+	private List<Event> list(
+		OAuthCredentials credentials,
+		String dataType,
+		String filter,
+		GoogleHealthResultSupport parser
+	) {
+		return paginate(credentials, parser, pageToken -> {
+			var request = new OAuthRequest(Verb.GET, BASE_URL + dataType + "/dataPoints");
+			request.addQuerystringParameter("filter", filter);
 			if (pageToken != null) {
 				request.addQuerystringParameter("pageToken", pageToken);
 			}
-			ObjectNode page = parseObject(send(request, credentials));
-			events.addAll(parser.apply(page));
+			return request;
+		});
+	}
+
+	/** Daily totals for each complete civil day from the marker's date until yesterday. */
+	protected List<Event> dailyRollUp(
+		OAuthCredentials credentials,
+		T task,
+		String dataType,
+		GoogleHealthResultSupport parser
+	) {
+		LocalDate start = from(task).withZone(task.getTimezone()).toLocalDate();
+		LocalDate end = LocalDate.now(task.getTimezone());
+		if (!start.isBefore(end)) {
+			return List.of();
+		}
+		ObjectNode range = Nodes.newObject();
+		range.set("start", civilDate(start));
+		range.set("end", civilDate(end));
+		return rollUp(credentials, dataType + "/dataPoints:dailyRollUp", range, null, parser);
+	}
+
+	/** Hourly totals for each complete hour from the marker until the start of the current hour. */
+	protected List<Event> hourlyRollUp(
+		OAuthCredentials credentials,
+		T task,
+		String dataType,
+		GoogleHealthResultSupport parser
+	) {
+		DateTime start = from(task).withZone(DateTimeZone.UTC).hourOfDay().roundFloorCopy();
+		DateTime end = DateTime.now(DateTimeZone.UTC).hourOfDay().roundFloorCopy();
+		if (!start.isBefore(end)) {
+			return List.of();
+		}
+		ObjectNode range = Nodes.newObject().put("startTime", start.toString()).put("endTime", end.toString());
+		return rollUp(credentials, dataType + "/dataPoints:rollUp", range, "3600s", parser);
+	}
+
+	private List<Event> rollUp(
+		OAuthCredentials credentials,
+		String resource,
+		ObjectNode range,
+		@Nullable String windowSize,
+		GoogleHealthResultSupport parser
+	) {
+		return paginate(credentials, parser, pageToken -> {
+			ObjectNode body = Nodes.newObject();
+			body.set("range", range);
+			if (windowSize != null) {
+				body.put("windowSize", windowSize);
+			}
+			if (pageToken != null) {
+				body.put("pageToken", pageToken);
+			}
+			var request = new OAuthRequest(Verb.POST, BASE_URL + resource);
+			request.addHeader("Content-Type", "application/json");
+			request.addPayload(body.toString());
+			return request;
+		});
+	}
+
+	private List<Event> paginate(
+		OAuthCredentials credentials,
+		GoogleHealthResultSupport parser,
+		Function<@Nullable String, OAuthRequest> requestFactory
+	) {
+		List<Event> events = new ArrayList<>();
+		String pageToken = null;
+		do {
+			ObjectNode page = parseObject(send(requestFactory.apply(pageToken), credentials));
+			events.addAll(parser.getEvents(page));
 			pageToken = page.path("nextPageToken").textValue();
 		} while (pageToken != null && !pageToken.isEmpty());
 		return events;
+	}
+
+	private static DateTime from(GoogleHealthTaskSupport task) {
+		return Objects.requireNonNull(task.getFrom(), "task has no marker");
+	}
+
+	private static ObjectNode civilDate(LocalDate date) {
+		ObjectNode node = Nodes.newObject();
+		node.putObject("date")
+			.put("year", date.getYear())
+			.put("month", date.getMonthOfYear())
+			.put("day", date.getDayOfMonth());
+		return node;
 	}
 
 	protected static DateTimeZone timezone(ObjectNode settings) {
@@ -119,15 +233,16 @@ abstract class GoogleHealthTaskManagerSupport<T extends GoogleHealthTaskSupport>
 		return command;
 	}
 
+	private static Optional<DateTime> getEnd(Event event) {
+		ImmutableList<DateTime> timestamps = event.getValues(Event.TIMESTAMP);
+		return timestamps.isEmpty() ? Optional.empty() : Optional.ofNullable(Ordering.natural().max(timestamps));
+	}
+
 	private static @Nullable String getMarker(Iterable<Event> events) {
 		DateTime latest = null;
 		for (Event event : events) {
-			ImmutableList<DateTime> timestamps = event.getValues(Event.TIMESTAMP);
-			if (timestamps.isEmpty()) {
-				continue;
-			}
-			DateTime end = Objects.requireNonNull(Ordering.natural().max(timestamps));
-			if (latest == null || end.isAfter(latest)) {
+			DateTime end = getEnd(event).orElse(null);
+			if (end != null && (latest == null || end.isAfter(latest))) {
 				latest = end;
 			}
 		}

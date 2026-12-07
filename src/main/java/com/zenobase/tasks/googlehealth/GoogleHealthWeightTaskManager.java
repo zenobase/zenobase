@@ -27,28 +27,16 @@ public class GoogleHealthWeightTaskManager extends GoogleHealthTaskManagerSuppor
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthWeightTask task, OAuthCredentials credentials) {
+		var parser = new GoogleHealthWeightResult(
+			task.getTag(),
+			task.getPrincipal(),
+			task.getTimezone(),
+			task.isMetric()
+		);
 		List<Event> events = new ArrayList<>(
-			paginate(credentials, task, "weight:list", page ->
-				new GoogleHealthWeightResult(
-					page,
-					task.getTag(),
-					task.getPrincipal(),
-					task.getTimezone(),
-					task.isMetric()
-				).getWeightEvents()
-			)
+			listSince(credentials, task, "weight", "weight.sample_time.physical_time", parser)
 		);
-		events.addAll(
-			paginate(credentials, task, "bodyFat:list", page ->
-				new GoogleHealthWeightResult(
-					page,
-					task.getTag(),
-					task.getPrincipal(),
-					task.getTimezone(),
-					task.isMetric()
-				).getBodyFatEvents()
-			)
-		);
+		events.addAll(listSince(credentials, task, "body-fat", "body_fat.sample_time.physical_time", parser));
 		return events;
 	}
 }

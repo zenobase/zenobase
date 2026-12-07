@@ -25,8 +25,12 @@ public class GoogleHealthFoodTaskManager extends GoogleHealthTaskManagerSupport<
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthFoodTask task, OAuthCredentials credentials) {
-		return paginate(credentials, task, "nutrition:list", page ->
-			new GoogleHealthFoodResult(page, task.getTag(), task.getPrincipal(), task.getTimezone()).getEvents()
+		return listSinceDate(
+			credentials,
+			task,
+			"nutrition-log",
+			"nutrition_log.interval.civil_start_time",
+			new GoogleHealthFoodResult(task.getTag(), task.getPrincipal(), task.getTimezone())
 		);
 	}
 }

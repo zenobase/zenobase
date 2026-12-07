@@ -26,9 +26,9 @@ public class GoogleHealthCardioTaskManager extends GoogleHealthTaskManagerSuppor
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthCardioTask task, OAuthCredentials credentials) {
-		String resource = task.isHourly() ? "heartRate:list" : "dailyRestingHeartRate:list";
-		return paginate(credentials, task, resource, page ->
-			new GoogleHealthCardioResult(page, task.getTag(), task.getPrincipal(), task.getTimezone()).getEvents()
-		);
+		var parser = new GoogleHealthCardioResult(task.getTag(), task.getPrincipal(), task.getTimezone());
+		return task.isHourly()
+			? hourlyRollUp(credentials, task, "heart-rate", parser)
+			: listSinceDate(credentials, task, "daily-resting-heart-rate", "daily_resting_heart_rate.date", parser);
 	}
 }

@@ -26,9 +26,9 @@ public class GoogleHealthStepsTaskManager extends GoogleHealthTaskManagerSupport
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthStepsTask task, OAuthCredentials credentials) {
-		String resource = task.isHourly() ? "steps:list" : "steps:dailyRollup";
-		return paginate(credentials, task, resource, page ->
-			new GoogleHealthStepsResult(page, task.getTag(), task.getPrincipal(), task.getTimezone()).getEvents()
-		);
+		var parser = new GoogleHealthStepsResult(task.getTag(), task.getPrincipal(), task.getTimezone());
+		return task.isHourly()
+			? hourlyRollUp(credentials, task, "steps", parser)
+			: dailyRollUp(credentials, task, "steps", parser);
 	}
 }

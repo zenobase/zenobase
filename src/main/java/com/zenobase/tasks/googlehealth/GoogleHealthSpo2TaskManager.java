@@ -25,8 +25,12 @@ public class GoogleHealthSpo2TaskManager extends GoogleHealthTaskManagerSupport<
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthSpo2Task task, OAuthCredentials credentials) {
-		return paginate(credentials, task, "dailyOxygenSaturation:list", page ->
-			new GoogleHealthSpo2Result(page, task.getTag(), task.getPrincipal(), task.getTimezone()).getEvents()
+		return listSinceDate(
+			credentials,
+			task,
+			"daily-oxygen-saturation",
+			"daily_oxygen_saturation.date",
+			new GoogleHealthSpo2Result(task.getTag(), task.getPrincipal(), task.getTimezone())
 		);
 	}
 }

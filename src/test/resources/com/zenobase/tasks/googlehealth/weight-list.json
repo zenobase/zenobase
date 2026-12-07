@@ -1,0 +1,16 @@
+{
+	"dataPoints": [
+		{
+			"name": "users/me/dataTypes/weight/dataPoints/1",
+			"dataSource": {
+				"recordingMethod": "PASSIVELY_MEASURED",
+				"device": { "formFactor": "SCALE", "manufacturer": "Google", "displayName": "Aria Air" },
+				"platform": "FITBIT"
+			},
+			"weight": {
+				"sampleTime": { "physicalTime": "2026-04-18T14:30:00Z", "utcOffset": "-25200s" },
+				"weightGrams": 80000
+			}
+		}
+	]
+}

@@ -25,8 +25,12 @@ public class GoogleHealthActivitiesTaskManager extends GoogleHealthTaskManagerSu
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthActivitiesTask task, OAuthCredentials credentials) {
-		return paginate(credentials, task, "exercise:list", page ->
-			new GoogleHealthActivitiesResult(page, task.getPrincipal(), task.getTimezone(), task.isMetric()).getEvents()
+		return listSinceDate(
+			credentials,
+			task,
+			"exercise",
+			"exercise.interval.civil_start_time",
+			new GoogleHealthActivitiesResult(task.getPrincipal(), task.getTimezone(), task.isMetric())
 		);
 	}
 }

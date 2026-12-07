@@ -25,8 +25,12 @@ public class GoogleHealthRespiratoryTaskManager extends GoogleHealthTaskManagerS
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthRespiratoryTask task, OAuthCredentials credentials) {
-		return paginate(credentials, task, "respiratoryRate:list", page ->
-			new GoogleHealthRespiratoryResult(page, task.getTag(), task.getPrincipal(), task.getTimezone()).getEvents()
+		return listSinceDate(
+			credentials,
+			task,
+			"daily-respiratory-rate",
+			"daily_respiratory_rate.date",
+			new GoogleHealthRespiratoryResult(task.getTag(), task.getPrincipal(), task.getTimezone())
 		);
 	}
 }

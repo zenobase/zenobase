@@ -25,8 +25,12 @@ public class GoogleHealthSleepTaskManager extends GoogleHealthTaskManagerSupport
 
 	@Override
 	protected List<Event> createEvents(GoogleHealthSleepTask task, OAuthCredentials credentials) {
-		return paginate(credentials, task, "sleep:list", page ->
-			new GoogleHealthSleepResult(page, task.getTag(), task.getPrincipal(), task.getTimezone()).getEvents()
+		return listSince(
+			credentials,
+			task,
+			"sleep",
+			"sleep.interval.end_time",
+			new GoogleHealthSleepResult(task.getTag(), task.getPrincipal(), task.getTimezone())
 		);
 	}
 }
