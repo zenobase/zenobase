@@ -763,7 +763,6 @@ const taskDefinition = new aws.ecs.TaskDefinition("zenobase-task", {
     },
     executionRoleArn: ecsExecutionRole.arn,
     taskRoleArn: ecsTaskRole.arn,
-    volumes: [{ name: "tmp" }],
     containerDefinitions: pulumi.all([
         ecrRepo.repositoryUrl,
         osDomain.endpoint,
@@ -777,7 +776,6 @@ const taskDefinition = new aws.ecs.TaskDefinition("zenobase-task", {
             image: `${repoUrl}:${imageTag}`,
             essential: true,
             readonlyRootFilesystem: true,
-            mountPoints: [{ sourceVolume: "tmp", containerPath: "/tmp" }],
             portMappings: [{ containerPort: 9000, protocol: "tcp" }],
             environment: [
                 { name: "AWS_REGION", value: region },
