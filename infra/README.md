@@ -10,17 +10,10 @@ The Pulumi program in this directory manages the following AWS resources:
 - Web Application Firewall (WAF), protects access to the ALB
 - CloudWatch Logs, collects logs from ECS and OpenSearch
 - Amazon Simple Email Service, sends transactional emails
-- S3 bucket for storing ALB logs
+- S3 buckets for storing ALB logs and OpenSearch snapshots
 - (Transient) EC2 bastion instances, used for troubleshooting
 
-The following AWS resources are shared with the frontend, and not managed by Pulumi:
-
-- Route 53, manages DNS records for \*.zenobase.com
-- CloudTrail, captures an audit trail of account activity
-- GuardDuty, detects potential threats
-- AWS Config, detects policy violations
-- AWS User Notifications, sends alerts for GuardDuty and AWS Config
-- S3 buckets for storing OpenSearch snapshots, and CloudTrail and AWS Config records
+Account-level resources shared with the frontend (IAM users and OIDC provider, Route 53 zone, ACM certificate, SES identities, CloudTrail, AWS Config, GuardDuty) are managed in [zenobase-infra](https://github.com/zenobase/zenobase-infra), which also documents the [Auth0 tenant](https://github.com/zenobase/zenobase-infra/tree/main/auth0).
 
 ## Prerequisites
 
@@ -35,36 +28,13 @@ The following AWS resources are shared with the frontend, and not managed by Pul
 - Pulumi (`brew install pulumi`) with a Pulumi Cloud account
 - Node.js (see `../.nvmrc`) and pnpm (`npm install -g pnpm`; the version is pinned in `package.json`)
 
-## AWS: GitHub OIDC Identity Provider
+## AWS: Account-level prerequisites
 
-Create a GitHub OIDC provider (once per AWS account) so GitHub Actions can assume AWS roles without long-lived credentials. Skip if already created for another project.
-
-```sh
-aws iam create-open-id-connect-provider \
-  --url https://token.actions.githubusercontent.com \
-  --client-id-list sts.amazonaws.com \
-  --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1
-```
-
-## AWS: ACM Certificate
-
-Check for an existing certificate:
+The GitHub OIDC identity provider and the ACM certificate for `zenobase.com` / `*.zenobase.com` are managed in [zenobase-infra](https://github.com/zenobase/zenobase-infra). Get the certificate ARN for Pulumi config from there:
 
 ```sh
-aws acm list-certificates --region us-east-1
+pulumi stack output certificateArn --stack ejain-zeno/zenobase-infra/prod
 ```
-
-If none exists, request one:
-
-```sh
-aws acm request-certificate \
-  --domain-name zenobase.com \
-  --subject-alternative-names "*.zenobase.com" \
-  --validation-method DNS \
-  --region us-east-1
-```
-
-Complete DNS validation by adding the CNAME/ALIAS records shown in the output. Note the certificate ARN for Pulumi config.
 
 ## Pulumi: Initial Setup
 
