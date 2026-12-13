@@ -102,7 +102,12 @@ ECS injects this secret as the `APPLICATION_CONF` environment variable, which th
     ```sh
     gh variable set AWS_ROLE_ARN --body "$(pulumi stack output ghActionsRoleArn)"
     ```
-3. Create a DNS ALIAS record pointing `zenobase.com` to the ALB DNS name (`pulumi stack output albDnsName`).
-4. On the first run the service will be unhealthy because there are no images in ECR yet.
-5. Push to `main` to trigger the CI workflow (tests, builds, and pushes images to ECR).
-6. Deploy using the procedure in [RUNBOOK.md](../RUNBOOK.md).
+3. Create the `prod` GitHub environment, limited to `main`. The role only trusts jobs running in it.
+    ```sh
+    gh api -X PUT repos/zenobase/zenobase/environments/prod --input - <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+    gh api -X POST repos/zenobase/zenobase/environments/prod/deployment-branch-policies -f name=main -f type=branch
+    ```
+4. Create a DNS ALIAS record pointing `zenobase.com` to the ALB DNS name (`pulumi stack output albDnsName`).
+5. On the first run the service will be unhealthy because there are no images in ECR yet.
+6. Push to `main` to trigger the CI workflow (tests, builds, and pushes images to ECR).
+7. Deploy using the procedure in [RUNBOOK.md](../RUNBOOK.md).

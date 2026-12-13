@@ -12,7 +12,7 @@ After the last Java edit, run `./mvnw spotless:apply` (e.g. `./mvnw spotless:app
 
 ## Deployment
 
-Merging to `main` builds the image and pushes it to ECR but doesn't deploy it; deploying to ECS is a manual run of the Deploy workflow. Infra changes in `infra/` are deployed by hand with `./deploy.sh` (`pulumi up` on the `prod` stack). Never run `./deploy.sh`, `pulumi up` or the Deploy workflow yourself.
+Merging to `main` builds the image and pushes it to ECR but doesn't deploy it; deploying to ECS is a manual run of the Deploy workflow on `main` (the `prod` GitHub environment rejects other branches). Infra changes in `infra/` are deployed by hand with `./deploy.sh` (`pulumi up` on the `prod` stack). Never run `./deploy.sh`, `pulumi up` or the Deploy workflow yourself.
 
 ## Git
 
