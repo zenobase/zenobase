@@ -126,7 +126,17 @@ public abstract class OAuthCredentialsManager extends CredentialsManager {
 	protected ExpiringToken refresh(OAuthRequest request, OAuthCredentials credentials) {
 		Response response = execute(request);
 		if (response.isSuccessful()) {
-			return new OAuth2TokenExtractor().extract(response.getBody());
+			ExpiringToken token = new OAuth2TokenExtractor().extract(response.getBody());
+			// Providers like Google omit refresh_token when it isn't rotated, so keep the current one
+			if (token.getRefreshToken() == null && credentials.getToken() instanceof ExpiringToken current) {
+				return new ExpiringToken(
+					token.getToken(),
+					token.getSecret(),
+					token.getExpires(),
+					current.getRefreshToken()
+				);
+			}
+			return token;
 		}
 		if (response.getCode() == 400 || response.getCode() == 401) {
 			throw new InvalidTokenException(credentials);
