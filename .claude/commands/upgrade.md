@@ -5,7 +5,7 @@ decisions on any major-version bumps, follow-up notes.
 
 ## Policy
 
-- **24-hour cool-down**: do not apply any release less than 24 hours old.
+- **48-hour cool-down**: do not apply any release less than 48 hours old.
 - **Majors**: for each available major-version bump, summarize what changed
   (breaking changes, new features, migration effort) and ask whether to go
   ahead, skip, or defer. Record the decision and reasoning in the PR.
