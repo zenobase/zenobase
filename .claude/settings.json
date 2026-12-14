@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "docker info >/dev/null 2>&1 || { [ \"$(uname)\" = Darwin ] && open -a Docker || (dockerd >/var/log/dockerd.log 2>&1 &); } || true"
+          }
+        ]
+      }
+    ]
+  }
+}
