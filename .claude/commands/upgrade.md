@@ -40,4 +40,6 @@ decisions on any major-version bumps, follow-up notes.
   the CI service definitions in sync with the `opensearch-java` client version
   in `pom.xml`
 - **Node.js / pnpm** — `.nvmrc`, the `engines` field in `package.json`, and
-  GitHub Actions (then re-run `gh actions-lock --no-narrow`)
+  GitHub Actions (then re-run `gh actions-lock --no-narrow`).
+  Stay on pnpm 11.x (npm dist-tag `latest-11`, not `latest`): a deliberate hold
+  until pnpm 12 matures, not an incompatibility.
