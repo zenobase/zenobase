@@ -62,8 +62,12 @@ public class TaskRefresher {
 		try {
 			doRefresh(task, bucket.get());
 			span.setStatus(SpanStatus.OK);
+		} catch (AccessRefusedException e) {
+			span.setStatus(SpanStatus.PERMISSION_DENIED);
+			span.setData("task.refusal", e.getMessage());
+			throw e;
 		} catch (CredentialsException e) {
-			// User needs to re-authorize, or the provider refused access: a known soft condition, not an internal error.
+			// User needs to re-authorize: a known soft condition, not an internal error.
 			span.setStatus(SpanStatus.UNAUTHENTICATED);
 			throw e;
 		} catch (Throwable e) {

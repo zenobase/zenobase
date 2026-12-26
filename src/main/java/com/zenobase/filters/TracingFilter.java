@@ -11,6 +11,7 @@ import io.sentry.SpanStatus;
 import io.sentry.TransactionContext;
 import io.sentry.TransactionOptions;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 public class TracingFilter implements Filter {
 
@@ -35,7 +36,7 @@ public class TracingFilter implements Filter {
 		try {
 			chain.proceed();
 			txn.setName(transactionName(req, method));
-			txn.setStatus(SpanStatus.fromHttpStatusCode(res.status().code()));
+			txn.setStatus(spanStatus(res.status().code()));
 		} catch (RuntimeException e) {
 			txn.setName(transactionName(req, method));
 			txn.setStatus(SpanStatus.INTERNAL_ERROR);
@@ -44,6 +45,11 @@ public class TracingFilter implements Filter {
 		} finally {
 			txn.finish();
 		}
+	}
+
+	/** Sentry has no mapping for 424, which would leave the status empty. */
+	static @Nullable SpanStatus spanStatus(int code) {
+		return code == 424 ? SpanStatus.FAILED_PRECONDITION : SpanStatus.fromHttpStatusCode(code);
 	}
 
 	private static String transactionName(RoutingRequest req, String method) {
