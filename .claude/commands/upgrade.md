@@ -36,9 +36,11 @@ decisions on any major-version bumps, follow-up notes.
   `java-version` in the workflow files together (then re-run
   `gh actions-lock --no-narrow`)
 - **Docker base image patch** — patch-level `eclipse-temurin` bumps (same Java
-  major); also keep the OpenSearch image in `OpenSearchTestSupport.java` and
-  the CI service definitions in sync with the `opensearch-java` client version
-  in `pom.xml`
+  major)
+- **OpenSearch image** — keep the tag in `docker-compose.yml`,
+  `OpenSearchTestSupport.java` and the workflow files on the production engine
+  version (`zenobase:opensearchVersion` in `infra/Pulumi.prod.yaml`), not the
+  latest image or the `opensearch-java` client version
 - **Node.js / pnpm** — `.nvmrc`, the `engines` field in `package.json`, and
   GitHub Actions (then re-run `gh actions-lock --no-narrow`).
   Stay on pnpm 11.x (npm dist-tag `latest-11`, not `latest`): a deliberate hold
