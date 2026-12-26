@@ -13,7 +13,7 @@ import com.zenobase.json.Nodes;
 import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
 import com.zenobase.models.Resource;
-import com.zenobase.tasks.InvalidCredentialsException;
+import com.zenobase.tasks.AccessRefusedException;
 import com.zenobase.tasks.InvalidStatusException;
 import com.zenobase.tasks.OAuthCredentials;
 import com.zenobase.tasks.OAuthTaskManager;
@@ -94,11 +94,22 @@ public class LastFmTaskManager extends OAuthTaskManager {
 			return createCommand(task, events, now);
 		} catch (InvalidStatusException e) {
 			if (e.getStatus() == 403) {
-				throw new InvalidCredentialsException(credentials);
+				logger.warn("Last.fm refused access: {}", e.getMessage());
+				throw new AccessRefusedException(refusalMessage(e.getBody()));
 			} else {
 				throw e;
 			}
 		}
+	}
+
+	private static String refusalMessage(String body) {
+		String reason = null;
+		try {
+			reason = Nodes.read(body).path("message").textValue();
+		} catch (IllegalArgumentException e) {
+			// not JSON, e.g. an HTML error page
+		}
+		return reason != null ? "Last.fm refused access: " + reason : "Last.fm refused access";
 	}
 
 	private LastFmRequest createRequest(LastFmTask task, DateTime now, OAuthCredentials credentials, int page) {

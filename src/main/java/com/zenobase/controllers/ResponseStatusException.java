@@ -11,6 +11,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ResponseStatusException extends RuntimeException {
 
+	private static final Status FAILED_DEPENDENCY_424 = Status.create(424, "Failed Dependency");
+
 	private final Status status;
 
 	private ResponseStatusException(Status status, @Nullable String message) {
@@ -44,6 +46,11 @@ public final class ResponseStatusException extends RuntimeException {
 
 	public static ResponseStatusException conflict(String message) {
 		return new ResponseStatusException(Status.CONFLICT_409, message);
+	}
+
+	/** An external service refused a request that this one depends on. */
+	public static ResponseStatusException failedDependency(String message) {
+		return new ResponseStatusException(FAILED_DEPENDENCY_424, message);
 	}
 
 	public static ResponseStatusException internalServerError(String message) {

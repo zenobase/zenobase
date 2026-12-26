@@ -12,12 +12,16 @@ import com.zenobase.models.User;
 import com.zenobase.repositories.BucketRepository;
 import com.zenobase.services.CommandDispatcher;
 import com.zenobase.services.LocalBus;
+import io.sentry.ISpan;
+import io.sentry.Sentry;
+import io.sentry.SpanStatus;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
+import org.mockito.MockedStatic;
 
 public class TaskRefresherTest {
 
@@ -221,5 +225,32 @@ public class TaskRefresherTest {
 		refresher.refresh(task);
 
 		verify(manager, times(2)).execute(task);
+	}
+
+	@Test
+	public void testAccessRefusedSpan() {
+		String taskType = "test";
+		User user = new User("tester");
+		Bucket bucket = new Bucket();
+		bucket.addRole(user.asIdentity(), Role.OWNER);
+		Task task = new Task(taskType, bucket.getId(), user.asIdentity());
+
+		when(registry.exists(taskType)).thenReturn(true);
+		when(registry.find(taskType)).thenReturn(manager);
+		when(manager.execute(task)).thenThrow(new AccessRefusedException("refused"));
+
+		ISpan parent = mock(ISpan.class);
+		ISpan span = mock(ISpan.class);
+		when(parent.startChild("task.refresh", taskType)).thenReturn(span);
+
+		TaskRefresher refresher = new TaskRefresher(registry, buckets, dispatcher, new LocalBus());
+		try (MockedStatic<Sentry> sentry = mockStatic(Sentry.class)) {
+			sentry.when(Sentry::getSpan).thenReturn(parent);
+			assertThrows(AccessRefusedException.class, () -> refresher.refresh(task, bucket));
+		}
+
+		verify(span).setStatus(SpanStatus.PERMISSION_DENIED);
+		verify(span).setData("task.refusal", "refused");
+		verify(span).finish();
 	}
 }

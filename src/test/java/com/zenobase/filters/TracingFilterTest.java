@@ -1,7 +1,10 @@
 package com.zenobase.filters;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import io.helidon.http.Method;
 import io.helidon.webserver.http.HttpRouting;
+import io.sentry.SpanStatus;
 import org.junit.jupiter.api.Test;
 
 public class TracingFilterTest extends FilterTestSupport {
@@ -20,5 +23,11 @@ public class TracingFilterTest extends FilterTestSupport {
 	@Test
 	public void test() {
 		ping();
+	}
+
+	@Test
+	public void testSpanStatus() {
+		assertEquals(SpanStatus.FAILED_PRECONDITION, TracingFilter.spanStatus(424));
+		assertEquals(SpanStatus.NOT_FOUND, TracingFilter.spanStatus(404));
 	}
 }
