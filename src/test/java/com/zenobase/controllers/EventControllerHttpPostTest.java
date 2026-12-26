@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.zenobase.commands.UpdateEventCommand;
 import com.zenobase.common.Generator;
 import com.zenobase.json.Nodes;
+import com.zenobase.json.OptimisticLock;
 import com.zenobase.models.Bucket;
 import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
@@ -28,6 +29,7 @@ public class EventControllerHttpPostTest extends EventControllerTestSupport {
 		bucket.addRole(user.asIdentity(), Role.OWNER);
 		from = new Event();
 		from.setValue(Event.TAG, "foo");
+		from.setOptimisticLock(new OptimisticLock(1, 1));
 		to = from.copy();
 		to.setValue(Event.TAG, "bar");
 	}

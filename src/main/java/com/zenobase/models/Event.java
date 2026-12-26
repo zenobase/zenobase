@@ -111,9 +111,11 @@ public class Event extends DomainNode {
 
 	public static final Schema SCHEMA = buildSchema();
 
-	private static final ImmutableSet<String> FIELD_NAMES = FIELDS.stream()
-		.map(Field::getName)
-		.collect(ImmutableSet.toImmutableSet());
+	/** Includes the lock metadata returned with each event, as clients send back the whole event when editing. */
+	private static final ImmutableSet<String> FIELD_NAMES = ImmutableSet.<String>builder()
+		.addAll(FIELDS.stream().map(Field::getName).iterator())
+		.add(SEQ_NO_FIELD, PRIMARY_TERM_FIELD)
+		.build();
 
 	public Event() {
 		this(Generator.id());
