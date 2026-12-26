@@ -12,6 +12,7 @@ import com.zenobase.repositories.TaskRepository;
 import com.zenobase.repositories.UserRepository;
 import com.zenobase.services.Bus;
 import com.zenobase.services.CommandDispatcher;
+import com.zenobase.tasks.AccessRefusedException;
 import com.zenobase.tasks.IncompleteCredentialsException;
 import com.zenobase.tasks.MissingCredentialsException;
 import com.zenobase.tasks.Task;
@@ -76,6 +77,8 @@ public class TaskController extends ControllerSupport {
 					setHeader(res, "Link", "<" + e.getCredentials().getAuthorizationUrl() + ">");
 				} catch (MissingCredentialsException e) {
 					setHeader(res, "X-Credentials", e.getExpectedType());
+				} catch (AccessRefusedException e) {
+					throw ResponseStatusException.failedDependency(String.valueOf(e.getMessage()));
 				}
 			}
 		}

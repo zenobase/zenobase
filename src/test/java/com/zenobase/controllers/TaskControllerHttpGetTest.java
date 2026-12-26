@@ -3,9 +3,11 @@ package com.zenobase.controllers;
 import static com.zenobase.testing.ResultAssert.assertThat;
 import static org.mockito.Mockito.*;
 
+import com.zenobase.json.Nodes;
 import com.zenobase.models.Bucket;
 import com.zenobase.models.Identity;
 import com.zenobase.oauth.Authorization;
+import com.zenobase.tasks.AccessRefusedException;
 import com.zenobase.tasks.IncompleteCredentialsException;
 import com.zenobase.tasks.MissingCredentialsException;
 import com.zenobase.tasks.OAuthCredentials;
@@ -87,6 +89,16 @@ public class TaskControllerHttpGetTest extends TaskControllerTestSupport {
 			assertThat(result).hasStatus(200).hasContent(task.toJson());
 			assertThat(result).hasHeader("Link", "<" + credentials.getAuthorizationUrl() + ">");
 			verify(refresher).refresh(task);
+		}
+	}
+
+	@Test
+	public void testGetStaleTaskWithAccessRefused() {
+		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
+		when(tasks.find(task.getId())).thenReturn(task.copy());
+		doThrow(new AccessRefusedException("refused")).when(refresher).refresh(any(Task.class));
+		try (Http1ClientResponse result = call(task.getId())) {
+			assertThat(result).hasStatus(424).hasContent(Nodes.newObject("message", "refused"));
 		}
 	}
 
