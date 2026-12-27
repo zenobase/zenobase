@@ -77,25 +77,45 @@ public class BucketRefreshJobTest {
 
 	@ParameterizedTest
 	@MethodSource("failures")
-	public void testFailureDoesNotStopOtherBuckets(Throwable failure) {
+	public void testFailureDoesNotStopOtherTasks(Throwable failure) {
+		var owner = new User("alice");
+		owner.setQuota(100);
+		var bucket = new Bucket("bucket-1");
+		bucket.addRole(owner.asIdentity(), Role.OWNER);
+		var failingTask = new Task("foo", bucket.getId(), owner.asIdentity());
+		var healthyTask = new Task("foo", bucket.getId(), owner.asIdentity());
+
+		doCallback(bucket).when(buckets).find(any(), any());
+		doCallback(owner).when(users).find(eq(new UserQuery().hasQuota()), any());
+		when(tasks.find(eq(new TaskQuery().bucketEqualTo(bucket.getId())), any(), eq(0), eq(100))).thenReturn(
+			DefaultPartialList.of(List.of(failingTask, healthyTask), 2)
+		);
+		doThrow(failure).when(refresher).refresh(failingTask, bucket);
+
+		job.run();
+
+		verify(refresher).refresh(failingTask, bucket);
+		verify(refresher).refresh(healthyTask, bucket);
+	}
+
+	@Test
+	public void testFailureToFindTasksDoesNotStopOtherBuckets() {
 		var owner = new User("alice");
 		owner.setQuota(100);
 		var failing = new Bucket("bucket-1");
 		failing.addRole(owner.asIdentity(), Role.OWNER);
-		var failingTask = new Task("foo", failing.getId(), owner.asIdentity());
 		var healthy = new Bucket("bucket-2");
 		healthy.addRole(owner.asIdentity(), Role.OWNER);
 		var healthyTask = new Task("foo", healthy.getId(), owner.asIdentity());
 
 		doCallback(failing, healthy).when(buckets).find(any(), any());
 		doCallback(owner).when(users).find(eq(new UserQuery().hasQuota()), any());
-		when(tasks.find(eq(new TaskQuery().bucketEqualTo(failing.getId())), any(), eq(0), eq(100))).thenReturn(
-			DefaultPartialList.of(List.of(failingTask), 1)
+		when(tasks.find(eq(new TaskQuery().bucketEqualTo(failing.getId())), any(), eq(0), eq(100))).thenThrow(
+			new RuntimeException("boom")
 		);
 		when(tasks.find(eq(new TaskQuery().bucketEqualTo(healthy.getId())), any(), eq(0), eq(100))).thenReturn(
 			DefaultPartialList.of(List.of(healthyTask), 1)
 		);
-		doThrow(failure).when(refresher).refresh(failingTask, failing);
 
 		job.run();
 
