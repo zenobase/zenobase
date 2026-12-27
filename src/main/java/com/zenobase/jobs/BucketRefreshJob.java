@@ -2,6 +2,7 @@ package com.zenobase.jobs;
 
 import com.google.common.base.Stopwatch;
 import com.google.common.collect.Iterables;
+import com.zenobase.models.Bucket;
 import com.zenobase.models.Identity;
 import com.zenobase.models.Role;
 import com.zenobase.models.User;
@@ -66,23 +67,43 @@ public class BucketRefreshJob extends Job {
 						0,
 						100
 					)) {
-						refresher.refresh(task, bucket);
-						counter.incrementAndGet();
+						if (refresh(task, bucket, owner)) {
+							counter.incrementAndGet();
+						}
 					}
 				} catch (Throwable e) {
-					if (e instanceof CredentialsException || ExternalServiceErrors.isTransient(e)) {
-						logger.warn(
-							"Couldn't refresh bucket {} for {}: {}",
-							bucket.getId(),
-							owner.getName(),
-							e.getMessage()
-						);
-					} else {
-						logger.error("Couldn't refresh bucket {} for {}", bucket.getId(), owner.getName(), e);
-					}
+					logger.error("Couldn't refresh bucket {} for {}", bucket.getId(), owner.getName(), e);
 				}
 			}
 		});
 		logger.warn("Refreshed {} buckets in {} ms", counter, timer.elapsed(TimeUnit.MILLISECONDS));
+	}
+
+	private boolean refresh(Task task, Bucket bucket, User owner) {
+		try {
+			refresher.refresh(task, bucket);
+			return true;
+		} catch (Throwable e) {
+			if (e instanceof CredentialsException || ExternalServiceErrors.isTransient(e)) {
+				logger.warn(
+					"Couldn't refresh task {} ({}) in bucket {} for {}: {}",
+					task.getId(),
+					task.getType(),
+					bucket.getId(),
+					owner.getName(),
+					e.getMessage()
+				);
+			} else {
+				logger.error(
+					"Couldn't refresh task {} ({}) in bucket {} for {}",
+					task.getId(),
+					task.getType(),
+					bucket.getId(),
+					owner.getName(),
+					e
+				);
+			}
+			return false;
+		}
 	}
 }
