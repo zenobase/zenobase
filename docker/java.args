@@ -1,0 +1,9 @@
+# JVM options shared by the training run (docker/train-aot.sh) and the final image.
+-Dconfig.file=/etc/app/prod.yaml
+-Duser.timezone=UTC
+-Dlogback.configurationFile=/etc/app/logback.xml
+-Djava.library.path=/app/native
+-XX:+UseContainerSupport
+-XX:MaxRAMPercentage=75.0
+-XX:-UsePerfData
+-XX:+ErrorFileToStderr

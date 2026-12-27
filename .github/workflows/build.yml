@@ -59,6 +59,11 @@ jobs:
             - name: Set up Docker Buildx
               uses: docker/setup-buildx-action@v4.4.1
 
+            - name: Create AOT cache
+              run: ./docker/train-aot.sh
+
+            # No external layer cache: it ignores file timestamps, so it could supply older copies of
+            # the JARs than the ones the AOT cache was created with, and the JVM would reject the cache.
             - name: Build and push image
               uses: docker/build-push-action@v7.4.0
               with:
@@ -68,8 +73,6 @@ jobs:
                   push: true
                   tags: |
                       ${{ steps.ecr-login.outputs.registry }}/zenobase-api:${{ github.sha }}
-                  cache-from: type=gha
-                  cache-to: type=gha,mode=max
 
             - name: Create Sentry release
               run: |

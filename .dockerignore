@@ -1,4 +1,6 @@
 *
 !docker/config/logback.xml
+!docker/java.args
+!target/app.aot
 !target/zenobase.jar
 !target/libs/
