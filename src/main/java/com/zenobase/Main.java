@@ -3,6 +3,7 @@ package com.zenobase;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Key;
+import com.sun.management.OperatingSystemMXBean;
 import com.zenobase.common.Globals;
 import com.zenobase.jobs.Scheduler;
 import com.zenobase.metrics.JvmMetricsEmfTask;
@@ -21,6 +22,7 @@ import io.helidon.webserver.cors.CorsFeature;
 import io.helidon.webserver.cors.CorsPathConfig;
 import io.helidon.webserver.observe.ObserveFeature;
 import io.helidon.webserver.observe.health.HealthObserver;
+import java.lang.management.ManagementFactory;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
@@ -36,6 +38,7 @@ public class Main {
 
 	void main() {
 		var start = System.nanoTime();
+		var uptimeAtMain = ManagementFactory.getRuntimeMXBean().getUptime();
 		var config = createConfig();
 		var injector = createInjector(config);
 		Globals.put(Injector.class, injector);
@@ -51,7 +54,21 @@ public class Main {
 			logger.error("Startup failed", e);
 			System.exit(1);
 		}
-		logger.info("Startup took {} ms", Duration.ofNanos(System.nanoTime() - start).toMillis());
+		logStartup(Duration.ofNanos(System.nanoTime() - start), uptimeAtMain);
+	}
+
+	private void logStartup(Duration duration, long uptimeAtMain) {
+		var uptime = ManagementFactory.getRuntimeMXBean().getUptime();
+		// CPU time close to uptime (on 1 vCPU) means startup is CPU-bound rather than waiting on I/O
+		var cpuTime = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean.class).getProcessCpuTime();
+		logger.info(
+			"Startup took {} ms (JVM uptime {} ms at main, {} ms at ready; CPU time {} ms; {} classes loaded)",
+			duration.toMillis(),
+			uptimeAtMain,
+			uptime,
+			Duration.ofNanos(cpuTime).toMillis(),
+			ManagementFactory.getClassLoadingMXBean().getTotalLoadedClassCount()
+		);
 	}
 
 	private Config createConfig() {
