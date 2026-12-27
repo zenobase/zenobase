@@ -16,11 +16,11 @@
         "excludeFor": ["^zenobase-prod-api-config$"]
     },
     "aws-s3-bucket-enable-replication-configuration": {
-        "reason": "zenobase-lb-logs holds disposable ALB access logs (90-day expiry); cross-region replication is unwarranted.",
-        "excludeFor": ["^zenobase-lb-logs$"]
+        "reason": "zenobase-lb-logs holds disposable ALB access logs (90-day expiry); cross-region replication is unwarranted. For zeno-snapshots, versioning covers accidental deletes and replication would double the storage cost.",
+        "excludeFor": ["^zenobase-lb-logs$", "^zeno-snapshots$"]
     },
     "aws-s3-bucket-enable-server-side-encryption": {
-        "reason": "zenobase-lb-logs already uses S3 default SSE-S3 (AES256); KMS/CMK unjustified for a log bucket, and declaring inline SSE would surface 3 KMS/bucket-key/CMK findings.",
-        "excludeFor": ["^zenobase-lb-logs$"]
+        "reason": "zenobase-lb-logs and zeno-snapshots already use S3 default SSE-S3 (AES256); KMS/CMK unjustified, and declaring inline SSE would surface 3 KMS/bucket-key/CMK findings.",
+        "excludeFor": ["^zenobase-lb-logs$", "^zeno-snapshots$"]
     }
 }
