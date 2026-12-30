@@ -67,7 +67,7 @@ ECS injects this secret as the `APPLICATION_CONF` environment variable, which th
 
 ## Bootstrap
 
-1. Run `pulumi up` locally to create all infrastructure (including the GitHub Actions IAM role).
+1. Run `../deploy.sh` locally to create all infrastructure (including the GitHub Actions IAM role).
 2. Configure the GitHub Actions role ARN:
     ```sh
     gh variable set AWS_ROLE_ARN --body "$(pulumi stack output ghActionsRoleArn)"

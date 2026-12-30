@@ -71,6 +71,8 @@ jobs:
                   comment-on-summary: true
                   stack-name: prod
                   work-dir: infra
+                  policyPacks: ./policy
+                  policyPackConfigs: ./policy/config.json
                   config-map: |
                       zenobase:imageTag:
                         value: ${{ github.sha }}
