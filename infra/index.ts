@@ -721,10 +721,34 @@ const apiConfig = new aws.secretsmanager.Secret("zenobase-prod-api-config", {
 
 // ---------- CloudWatch Log Groups ----------
 
-new aws.cloudwatch.LogGroup("zenobase-api-logs", {
+const apiLogGroup = new aws.cloudwatch.LogGroup("zenobase-api-logs", {
     name: "/zenobase/api",
     retentionInDays: 365,
 });
+
+// Masks email addresses in new log events; reading them unmasked needs logs:Unmask.
+const emailIdentifier = "arn:aws:dataprotection::aws:data-identifier/EmailAddress";
+for (const [name, logGroup] of Object.entries({ api: apiLogGroup, opensearch: osLogGroup })) {
+    new aws.cloudwatch.LogDataProtectionPolicy(`zenobase-${name}-logs-data-protection`, {
+        logGroupName: logGroup.name,
+        policyDocument: JSON.stringify({
+            Name: "mask-email-addresses",
+            Version: "2021-06-01",
+            Statement: [
+                {
+                    Sid: "Audit",
+                    DataIdentifier: [emailIdentifier],
+                    Operation: { Audit: { FindingsDestination: {} } },
+                },
+                {
+                    Sid: "Deidentify",
+                    DataIdentifier: [emailIdentifier],
+                    Operation: { Deidentify: { MaskConfig: {} } },
+                },
+            ],
+        }),
+    });
+}
 
 // ---------- ECS Fargate ----------
 
