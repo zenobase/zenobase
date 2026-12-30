@@ -75,6 +75,17 @@ public class UserControllerHttpGetTest extends UserControllerTestSupport {
 		}
 	}
 
+	@Test
+	public void testSuperuserButScoped() {
+		Identity superuser = new Identity();
+		when(auth.current(any())).thenReturn(new Authorization(superuser, new Identity("client"), "external"));
+		when(users.find(user.asIdentity())).thenReturn(user);
+		when(users.isSuperuser(superuser)).thenReturn(true);
+		try (Http1ClientResponse result = call(user.getId())) {
+			assertThat(result).hasStatus(200).hasContent(new UserInfo(user).toJson());
+		}
+	}
+
 	private Http1ClientResponse call(String userId) {
 		return client.get("/users/" + userId).request();
 	}
