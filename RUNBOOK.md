@@ -17,12 +17,14 @@ task starts, passes health checks, then the old task is drained automatically.
       --secret-string file://./application-prod.yaml
     ```
 
-3. If there are infrastructure changes, run Pulumi:
+3. If there are infrastructure changes, apply them (from the repository root):
 
     ```sh
-    cd infra
-    pulumi up
+    ./deploy.sh
     ```
+
+    This runs `pulumi up` with the compliance [policy pack](infra/policy/) enforced. Plain `pulumi up` skips the
+    policies, so use `deploy.sh` for every update; extra arguments are passed on to `pulumi up`.
 
 4. Deploy by triggering the "Deploy" workflow in GitHub Actions on `main` (the `prod` environment rejects other branches)
 
@@ -31,8 +33,20 @@ task starts, passes health checks, then the old task is drained automatically.
 Roll back to a previous image:
 
 ```sh
+cd infra
 pulumi config set zenobase:imageTag <sha>
-pulumi up
+../deploy.sh
+pulumi config set zenobase:imageTag ""
+```
+
+While `imageTag` is empty, Pulumi ignores changes to the container definition (image and environment variables, including
+the OpenSearch domains). To apply those without changing the image, set `imageTag` to the tag that's currently running:
+
+```sh
+aws ecs describe-task-definition --region us-east-1 \
+  --task-definition "$(aws ecs describe-services --region us-east-1 --cluster zenobase --services zenobase-api \
+    --query 'services[0].taskDefinition' --output text)" \
+  --query 'taskDefinition.containerDefinitions[?name==`api`].image' --output text | cut -d: -f2
 ```
 
 ## Run a replay migration
@@ -46,8 +60,8 @@ Use this procedure to rebuild the database by replaying the entire command histo
     cd infra
     pulumi config set zenobase:opensearchDomain <new-domain-name>
     pulumi config set zenobase:opensearchReplayDomain <old-domain-name>
-    pulumi config set zenobase:zenobase:imageTag <current-image-tag>
-    pulumi up
+    pulumi config set zenobase:imageTag <current-image-tag>
+    ../deploy.sh
     ```
 
     ECS starts a new task that connects to the new OpenSearch domain and
@@ -62,7 +76,10 @@ Use this procedure to rebuild the database by replaying the entire command histo
 
     ```sh
     pulumi config set zenobase:opensearchReplayDomain ""
+    pulumi config set zenobase:imageTag ""
     ```
+
+    Commit the new `opensearchDomain` in `Pulumi.prod.yaml` to `main`: the Deploy workflow reads it from there.
 
 5. Delete the old OpenSearch domain via the AWS Console
 
@@ -77,8 +94,8 @@ Same pattern as Replay but uses `opensearchRebuildDomain`.
     cd infra
     pulumi config set zenobase:opensearchDomain <new-domain-name>
     pulumi config set zenobase:opensearchRebuildDomain <old-domain-name>
-    pulumi config set zenobase:zenobase:imageTag <current-image-tag>
-    pulumi up
+    pulumi config set zenobase:imageTag <current-image-tag>
+    ../deploy.sh
     ```
 
     ECS starts a new task that connects to the new OpenSearch domain and
@@ -92,7 +109,10 @@ Same pattern as Replay but uses `opensearchRebuildDomain`.
 
     ```sh
     pulumi config set zenobase:opensearchRebuildDomain ""
+    pulumi config set zenobase:imageTag ""
     ```
+
+    Commit the new `opensearchDomain` in `Pulumi.prod.yaml` to `main`: the Deploy workflow reads it from there.
 
 5. Delete the old OpenSearch domain via the AWS Console
 
@@ -103,8 +123,9 @@ Use this procedure to restore from an S3 snapshot into a new managed OpenSearch 
 1. Enable the bastion host (see below):
 
     ```sh
+    cd infra
     pulumi config set zenobase:bastionEnabled true
-    pulumi up
+    ../deploy.sh
     ```
 
 2. Create a new domain (without changing the running service):
@@ -117,7 +138,7 @@ Use this procedure to restore from an S3 snapshot into a new managed OpenSearch 
     Copy the URN of the new OpenSearch domain from the preview output, then create only that resource:
 
     ```sh
-    pulumi up --target '<opensearch-domain-urn>'
+    ../deploy.sh --target '<opensearch-domain-urn>'
     ```
 
     Wait for the domain to become active (15-30 minutes)
@@ -190,16 +211,21 @@ Use this procedure to restore from an S3 snapshot into a new managed OpenSearch 
 9. Switch the service to the new domain:
 
     ```sh
-    pulumi up
+    pulumi config set zenobase:imageTag <current-image-tag>
+    ../deploy.sh
+    pulumi config set zenobase:imageTag ""
     ```
 
-    This updates the ECS task definition to point at the new domain.
+    This updates the ECS task definition to point at the new domain. Without `imageTag`, the service would stay on the
+    old one.
+
+    Commit the new `opensearchDomain` in `Pulumi.prod.yaml` to `main`: the Deploy workflow reads it from there.
 
 10. Disable the bastion and delete the old domain when done:
 
     ```sh
     pulumi config rm zenobase:bastionEnabled
-    pulumi up
+    ../deploy.sh
     ```
 
 ## Connect to OpenSearch
@@ -210,8 +236,9 @@ so no SSH keys or open inbound ports are required. Requests to OpenSearch must b
 1. Enable:
 
     ```sh
+    cd infra
     pulumi config set zenobase:bastionEnabled true
-    pulumi up
+    ../deploy.sh
     ```
 
 2. Start an SSM port-forward to the OpenSearch endpoint:
@@ -237,10 +264,10 @@ so no SSH keys or open inbound ports are required. Requests to OpenSearch must b
 
     ```sh
     pulumi config rm zenobase:bastionEnabled
-    pulumi up
+    ../deploy.sh
     ```
 
-The bastion creates a `t4g.nano` instance, a security group, an IAM role with SSM access, and an ingress rule on the OpenSearch security group. All resources are removed when disabled.
+The bastion creates a `t4g.nano` instance, a security group, an IAM role with SSM access, and an ingress rule on the OpenSearch security group. The instance, its security group and the ingress rule are removed when disabled; the IAM role stays.
 
 ## Run a script
 
