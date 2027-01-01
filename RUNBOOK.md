@@ -229,6 +229,22 @@ Use this procedure to restore from an S3 snapshot into a new managed OpenSearch 
     ../deploy.sh
     ```
 
+## Respond to a missed or failed snapshot
+
+The scheduled snapshot reports to the `snapshot` cron monitor in Sentry, which alerts if a run fails, takes too long or
+doesn't start on time. The schedule and the monitor's settings are in `SnapshotJob`: each run overwrites changes made in
+Sentry.
+
+- **Missed**: no task was running at the scheduled time, `GET /status` shows that the scheduler is disabled or the
+  API is read-only, or an earlier job is stuck (all jobs share one thread; restart the task to recover).
+- **Failed or timed out**: see the errors in Sentry or the CloudWatch logs.
+
+Once fixed, take a snapshot with `POST /snapshots/` (as a superuser). The Sentry issue only resolves after the next
+successful scheduled run.
+
+Before disabling the scheduler or making the API read-only when a snapshot is due, pause the monitor in Sentry, and
+resume it afterwards.
+
 ## Connect to OpenSearch
 
 An on-demand bastion instance can be enabled for direct access to the OpenSearch cluster. It uses SSM Session Manager,

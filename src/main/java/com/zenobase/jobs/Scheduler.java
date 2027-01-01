@@ -6,6 +6,7 @@ import io.sentry.ISentryLifecycleToken;
 import io.sentry.ITransaction;
 import io.sentry.Sentry;
 import io.sentry.SpanStatus;
+import io.sentry.util.CheckInUtils;
 import jakarta.inject.Inject;
 import java.util.Set;
 import java.util.concurrent.Executors;
@@ -46,7 +47,7 @@ public class Scheduler {
 			if (!bus.isReadOnly() && !bus.isSchedulerDisabled()) {
 				ITransaction txn = Sentry.startTransaction(job.getLabel(), "task.job");
 				try (ISentryLifecycleToken ignored = txn.makeCurrent()) {
-					job.run();
+					run(job);
 					txn.setStatus(SpanStatus.OK);
 				} catch (Throwable t) {
 					// An escaping throwable would make scheduleAtFixedRate silently cancel all future runs.
@@ -61,6 +62,18 @@ public class Scheduler {
 				}
 			}
 		});
+	}
+
+	private static void run(Job job) throws Exception {
+		var monitorConfig = job.getMonitorConfig();
+		if (monitorConfig == null) {
+			job.run();
+		} else {
+			CheckInUtils.withCheckIn(job.getLabel(), monitorConfig, () -> {
+				job.run();
+				return job;
+			});
+		}
 	}
 
 	@SuppressWarnings("FutureReturnValueIgnored")
