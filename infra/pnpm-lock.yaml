@@ -7,11 +7,11 @@ settings:
 catalogs:
   default:
     '@pulumi/pulumi':
-      specifier: ^3.279.0
-      version: 3.279.0
+      specifier: ^3.284.0
+      version: 3.284.0
     '@types/node':
-      specifier: ^26.6.11
-      version: 26.6.11
+      specifier: ^26.6.12
+      version: 26.6.12
     typescript:
       specifier: ^6.0.3
       version: 6.0.3
@@ -21,15 +21,15 @@ importers:
   .:
     dependencies:
       '@pulumi/aws':
-        specifier: ^7.55.0
-        version: 7.55.0(typescript@6.0.3)
+        specifier: ^7.58.0
+        version: 7.58.0(typescript@6.0.3)
       '@pulumi/pulumi':
         specifier: 'catalog:'
-        version: 3.279.0(typescript@6.0.3)
+        version: 3.284.0(typescript@6.0.3)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 26.6.11
+        version: 26.6.12
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -43,15 +43,15 @@ importers:
         specifier: 0.1.6
         version: 0.1.6(typescript@6.0.3)
       '@pulumi/policy':
-        specifier: ^1.21.0
-        version: 1.21.0(typescript@6.0.3)
+        specifier: ^1.22.0
+        version: 1.22.0(typescript@6.0.3)
       '@pulumi/pulumi':
         specifier: 'catalog:'
-        version: 3.279.0(typescript@6.0.3)
+        version: 3.284.0(typescript@6.0.3)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
-        version: 26.6.11
+        version: 26.6.12
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -230,17 +230,17 @@ packages:
   '@pulumi/aws@6.68.0':
     resolution: {integrity: sha512-uehJNSviSq3garkLXsy1zZzI7V6clBDQq8G83PSpNfdePdGeKtuRoxMSsuqkgpGkue+cGjoxJtC6QwdtzgaKBQ==}
 
-  '@pulumi/aws@7.55.0':
-    resolution: {integrity: sha512-lrCwgPGi6o10FR70UZrtvAkqYi9mgoK72z77iStfntHK1V+MH+R3+ZhlWMjpriKwtRADlffUwnmp6bQsNpSa4w==}
+  '@pulumi/aws@7.58.0':
+    resolution: {integrity: sha512-1zfd3TlEs7c0iMCy51zpeGejYEmHKR6q9qWXwCitonNTU3xbqXs4F0NYpg0AYvMqLTZv5YkV80pgsDUZrOf/vw==}
 
   '@pulumi/compliance-policy-manager@0.1.6':
     resolution: {integrity: sha512-sMMQLacdQj9wSmyMUjMNxb03Iywh9wSGptNrFYVNd9elCpfEJv8+Opn9Z+AzYKrsBFTpOwV8efND0Y4UkWwVaQ==}
 
-  '@pulumi/policy@1.21.0':
-    resolution: {integrity: sha512-tLczMS7S2UUpc1qO9xvGY54GumUShTNxm/BY/T1fb0Hp/ILScxXzrmLpkbt4KUGZAcX/EdGLVuMGHyhreqbfvg==}
+  '@pulumi/policy@1.22.0':
+    resolution: {integrity: sha512-dyS4OHOEBzhTsHRa1DUPooGDKq2uRo5L3sgrA6gEUb1NLW0Srp3xbShfrkePBzbt8vO2l3VvhYnUbxFR1IWdWg==}
 
-  '@pulumi/pulumi@3.279.0':
-    resolution: {integrity: sha512-KcUrOZUKIniGJd9vnJThDXSGW24HRW2AexquhXeJLdRNz+GXwB0C/C1wtSVh2Xzjiway1DFgkpjmWrgTQUiozQ==}
+  '@pulumi/pulumi@3.284.0':
+    resolution: {integrity: sha512-1T1qQO7gMeWGeMhV81EB9h92NYoHfgEGDT96f1SZ5Hwfp2mE7aeMQ0Kpv7sEfyABQu2Gc0YY9ANMJW3vcX761g==}
     engines: {node: '>=22'}
     peerDependencies:
       ts-node: '>= 7.0.1 < 12'
@@ -254,8 +254,8 @@ packages:
   '@types/google-protobuf@3.15.12':
     resolution: {integrity: sha512-40um9QqwHjRS92qnOaDpL7RmDK15NuZYo9HihiJRbYkMQZlWnuH8AdvbMy8/o6lgLmKbDUKa+OALCltHdbOTpQ==}
 
-  '@types/node@26.6.11':
-    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@types/semver@7.8.0':
     resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
@@ -404,8 +404,8 @@ packages:
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
 
-  js-yaml@4.3.2:
-    resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   lodash.camelcase@4.3.0:
@@ -755,8 +755,8 @@ snapshots:
       '@pulumi/aws': 6.68.0(typescript@6.0.3)
       '@pulumi/aws-native': 1.25.0(typescript@6.0.3)
       '@pulumi/compliance-policy-manager': 0.1.6(typescript@6.0.3)
-      '@pulumi/policy': 1.21.0(typescript@6.0.3)
-      '@pulumi/pulumi': 3.279.0(typescript@6.0.3)
+      '@pulumi/policy': 1.22.0(typescript@6.0.3)
+      '@pulumi/pulumi': 3.284.0(typescript@6.0.3)
     transitivePeerDependencies:
       - supports-color
       - ts-node
@@ -764,7 +764,7 @@ snapshots:
 
   '@pulumi/aws-native@1.25.0(typescript@6.0.3)':
     dependencies:
-      '@pulumi/pulumi': 3.279.0(typescript@6.0.3)
+      '@pulumi/pulumi': 3.284.0(typescript@6.0.3)
     transitivePeerDependencies:
       - supports-color
       - ts-node
@@ -772,16 +772,16 @@ snapshots:
 
   '@pulumi/aws@6.68.0(typescript@6.0.3)':
     dependencies:
-      '@pulumi/pulumi': 3.279.0(typescript@6.0.3)
+      '@pulumi/pulumi': 3.284.0(typescript@6.0.3)
       mime: 2.6.0
     transitivePeerDependencies:
       - supports-color
       - ts-node
       - typescript
 
-  '@pulumi/aws@7.55.0(typescript@6.0.3)':
+  '@pulumi/aws@7.58.0(typescript@6.0.3)':
     dependencies:
-      '@pulumi/pulumi': 3.279.0(typescript@6.0.3)
+      '@pulumi/pulumi': 3.284.0(typescript@6.0.3)
       mime: 2.6.0
     transitivePeerDependencies:
       - supports-color
@@ -790,7 +790,7 @@ snapshots:
 
   '@pulumi/compliance-policy-manager@0.1.6(typescript@6.0.3)':
     dependencies:
-      '@pulumi/policy': 1.21.0(typescript@6.0.3)
+      '@pulumi/policy': 1.22.0(typescript@6.0.3)
       findup-sync: 5.0.0
       micromatch: 4.0.8
     transitivePeerDependencies:
@@ -798,17 +798,17 @@ snapshots:
       - ts-node
       - typescript
 
-  '@pulumi/policy@1.21.0(typescript@6.0.3)':
+  '@pulumi/policy@1.22.0(typescript@6.0.3)':
     dependencies:
       '@grpc/grpc-js': 1.14.7
-      '@pulumi/pulumi': 3.279.0(typescript@6.0.3)
+      '@pulumi/pulumi': 3.284.0(typescript@6.0.3)
       google-protobuf: 3.21.4
     transitivePeerDependencies:
       - supports-color
       - ts-node
       - typescript
 
-  '@pulumi/pulumi@3.279.0(typescript@6.0.3)':
+  '@pulumi/pulumi@3.284.0(typescript@6.0.3)':
     dependencies:
       '@grpc/grpc-js': 1.14.7
       '@logdna/tail-file': 2.2.0
@@ -827,7 +827,7 @@ snapshots:
       execa: 5.1.1
       google-protobuf: 3.21.4
       ini: 2.0.0
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       minimist: 1.2.8
       normalize-package-data: 6.0.2
       require-from-string: 2.0.2
@@ -841,7 +841,7 @@ snapshots:
 
   '@types/google-protobuf@3.15.12': {}
 
-  '@types/node@26.6.11':
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
@@ -976,7 +976,7 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  js-yaml@4.3.2:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -1034,7 +1034,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.2
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       long: 5.3.2
 
   require-directory@2.1.1: {}
