@@ -67,6 +67,7 @@ jobs:
                   file: docker/Dockerfile
                   platforms: linux/arm64
                   push: true
+                  provenance: false # push one manifest per build, so that the ECR lifecycle policy counts builds
                   tags: |
                       ${{ steps.ecr-login.outputs.registry }}/zenobase-api:${{ github.sha }}
                   cache-from: type=gha
