@@ -2,6 +2,7 @@
 	"name": "zenobase",
 	"private": true,
 	"devDependencies": {
+		"@sentry/cli": "3.8.4",
 		"prettier": "3.10.3",
 		"prettier-plugin-java": "2.12.0"
 	},

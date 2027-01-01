@@ -5,7 +5,7 @@
 The container runs on ECS Fargate. Deployments use ECS rolling updates — a new
 task starts, passes health checks, then the old task is drained automatically.
 
-1. Pushing to main builds and pushes Docker images to ECR; on other branches, builds must be triggered manually
+1. Pushing to main builds and pushes Docker images to ECR; on other branches, a manually triggered build only runs the checks and builds the jar
 
 2. If there are new secrets, update them:
 

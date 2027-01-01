@@ -44,23 +44,14 @@ jobs:
               with:
                   package_json_file: infra/package.json
 
+            # No caches here: the Build job that runs dependency code can write to them.
             - uses: actions/setup-node@v7
               with:
                   node-version-file: .nvmrc
-                  cache: pnpm
-                  cache-dependency-path: infra/pnpm-lock.yaml
 
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
               working-directory: infra
-
-            - name: Cache Pulumi plugins
-              uses: actions/cache@v6
-              with:
-                  path: ~/.pulumi/plugins
-                  key: pulumi-plugins-${{ runner.os }}-${{ hashFiles('infra/pnpm-lock.yaml') }}
-                  restore-keys: |
-                      pulumi-plugins-${{ runner.os }}-
 
             - uses: pulumi/actions@v7.2.0
               env:

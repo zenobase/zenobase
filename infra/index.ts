@@ -27,23 +27,33 @@ const alarmEmail = config.get("alarmEmail");
 const ghOidcArn = pulumi.all([accountId]).apply(([account]) =>
     `arn:aws:iam::${account}:oidc-provider/token.actions.githubusercontent.com`);
 
+const ghActionsTrust = (subject: string) => ghOidcArn.apply(oidcArn => JSON.stringify({
+    Version: "2012-10-17",
+    Statement: [{
+        Effect: "Allow",
+        Principal: { Federated: oidcArn },
+        Action: "sts:AssumeRoleWithWebIdentity",
+        Condition: {
+            StringEquals: {
+                "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                "token.actions.githubusercontent.com:sub": `repo:zenobase/zenobase:${subject}`,
+            },
+        },
+    }],
+}));
+
+// Deploy workflow: jobs in the prod environment, which only allows main.
 const ghActionsRole = new aws.iam.Role("zenobase-github-actions", {
     name: "GitHubActionsZenobase",
-    assumeRolePolicy: ghOidcArn.apply(oidcArn => JSON.stringify({
-        Version: "2012-10-17",
-        Statement: [{
-            Effect: "Allow",
-            Principal: { Federated: oidcArn },
-            Action: "sts:AssumeRoleWithWebIdentity",
-            Condition: {
-                StringEquals: {
-                    "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                    "token.actions.githubusercontent.com:sub": "repo:zenobase/zenobase:environment:prod",
-                },
-            },
-        }],
-    })),
+    assumeRolePolicy: ghActionsTrust("environment:prod"),
     tags: { Name: "zenobase-github-actions" },
+});
+
+// Build workflow: jobs on main without an environment (a job's environment replaces the ref in the subject).
+const ghActionsBuildRole = new aws.iam.Role("zenobase-github-actions-build", {
+    name: "GitHubActionsZenobaseBuild",
+    assumeRolePolicy: ghActionsTrust("ref:refs/heads/main"),
+    tags: { Name: "zenobase-github-actions-build" },
 });
 
 // ---------- VPC ----------
@@ -761,26 +771,13 @@ const cluster = new aws.ecs.Cluster("zenobase-cluster", {
 
 new aws.iam.RolePolicy("zenobase-github-actions-policy", {
     role: ghActionsRole.name,
-    policy: pulumi.all([ecrRepo.arn, cluster.arn, ecsExecutionRole.arn, ecsTaskRole.arn]).apply(
-        ([repoArn, clusterArn, execRoleArn, taskRoleArn]) => JSON.stringify({
+    policy: pulumi.all([ecrRepo.arn, ecsExecutionRole.arn, ecsTaskRole.arn]).apply(
+        ([repoArn, execRoleArn, taskRoleArn]) => JSON.stringify({
             Version: "2012-10-17",
             Statement: [
                 {
                     Effect: "Allow",
-                    Action: "ecr:GetAuthorizationToken",
-                    Resource: "*",
-                },
-                {
-                    Effect: "Allow",
-                    Action: [
-                        "ecr:BatchCheckLayerAvailability",
-                        "ecr:PutImage",
-                        "ecr:InitiateLayerUpload",
-                        "ecr:UploadLayerPart",
-                        "ecr:CompleteLayerUpload",
-                        "ecr:BatchGetImage",
-                        "ecr:GetDownloadUrlForLayer",
-                    ],
+                    Action: "ecr:BatchGetImage", // the workflow checks that the image exists
                     Resource: repoArn,
                 },
                 {
@@ -789,7 +786,6 @@ new aws.iam.RolePolicy("zenobase-github-actions-policy", {
                         "ecs:RegisterTaskDefinition",
                         "ecs:DeregisterTaskDefinition",
                         "ecs:DescribeTaskDefinition",
-                        "ecs:ListTaskDefinitions",
                     ],
                     Resource: "*",
                 },
@@ -803,17 +799,39 @@ new aws.iam.RolePolicy("zenobase-github-actions-policy", {
                 },
                 {
                     Effect: "Allow",
-                    Action: "ecs:DescribeClusters",
-                    Resource: clusterArn,
-                },
-                {
-                    Effect: "Allow",
                     Action: "iam:PassRole",
                     Resource: [execRoleArn, taskRoleArn],
                 },
             ],
         }),
     ),
+});
+
+new aws.iam.RolePolicy("zenobase-github-actions-build-policy", {
+    role: ghActionsBuildRole.name,
+    policy: ecrRepo.arn.apply(repoArn => JSON.stringify({
+        Version: "2012-10-17",
+        Statement: [
+            {
+                Effect: "Allow",
+                Action: "ecr:GetAuthorizationToken",
+                Resource: "*",
+            },
+            {
+                Effect: "Allow",
+                Action: [
+                    "ecr:BatchCheckLayerAvailability",
+                    "ecr:PutImage",
+                    "ecr:InitiateLayerUpload",
+                    "ecr:UploadLayerPart",
+                    "ecr:CompleteLayerUpload",
+                    "ecr:BatchGetImage",
+                    "ecr:GetDownloadUrlForLayer",
+                ],
+                Resource: repoArn,
+            },
+        ],
+    })),
 });
 
 const opensearchReplayUrl = opensearchReplayDomain
@@ -1031,6 +1049,7 @@ new aws.cloudwatch.MetricAlarm("zenobase-os-jvm-memory-pressure", {
 // ---------- Exports ----------
 
 export const ghActionsRoleArn = ghActionsRole.arn;
+export const ghActionsBuildRoleArn = ghActionsBuildRole.arn;
 export const vpcId = vpc.id;
 export const albDnsName = alb.dnsName;
 export const albArn = alb.arn;
