@@ -141,6 +141,10 @@ public abstract class ControllerSupport implements CustomHeaders {
 		res.status(Status.CREATED_201).send(json);
 	}
 
+	protected static void sendAccepted(ServerResponse res) {
+		res.status(Status.ACCEPTED_202).send();
+	}
+
 	protected static void sendNoContent(ServerResponse res) {
 		res.status(Status.NO_CONTENT_204).send();
 	}

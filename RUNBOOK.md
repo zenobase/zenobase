@@ -239,8 +239,8 @@ Sentry.
   API is read-only, or an earlier job is stuck (all jobs share one thread; restart the task to recover).
 - **Failed or timed out**: see the errors in Sentry or the CloudWatch logs.
 
-Once fixed, take a snapshot with `POST /snapshots/` (as a superuser). The Sentry issue only resolves after the next
-successful scheduled run.
+Once fixed, take a snapshot with `POST /snapshots/` (as a superuser). It returns before the snapshot completes; check
+`GET /snapshots/` until its state is `success`. The Sentry issue only resolves after the next successful scheduled run.
 
 Before disabling the scheduler or making the API read-only when a snapshot is due, pause the monitor in Sentry, and
 resume it afterwards.

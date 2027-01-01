@@ -32,8 +32,8 @@ public class SnapshotController extends ControllerSupport {
 	public void snapshot(ServerRequest req, ServerResponse res) {
 		Authorization auth = requireAuthorization(req);
 		requireFirstPartySuperuser(users, auth);
-		manager.snapshot();
-		sendNoContent(res);
+		manager.start();
+		sendAccepted(res);
 	}
 
 	public void delete(ServerRequest req, ServerResponse res) {

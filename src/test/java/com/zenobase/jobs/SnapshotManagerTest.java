@@ -26,5 +26,13 @@ public class SnapshotManagerTest extends OpenSearchTestSupport {
 
 		assertThat(snapshots.delete(created.getId())).isTrue();
 		assertThat(snapshots.findAll(0, 10)).as("snapshot cleaned up").isEmpty();
+
+		snapshots.start();
+
+		PartialList<Snapshot> started = snapshots.findAll(0, 10);
+		assertThat(started).hasSize(1);
+		assertThat(started.get(0).toJson().get("state").asText()).isIn("in progress", "success");
+
+		snapshots.delete(started.get(0).getId());
 	}
 }

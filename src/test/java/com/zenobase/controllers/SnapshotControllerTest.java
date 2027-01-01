@@ -97,9 +97,9 @@ public class SnapshotControllerTest extends ControllerTestSupport {
 	public void testSnapshot() {
 		authenticatedAsSuperuser();
 		try (Http1ClientResponse result = client.post("/snapshots/").request()) {
-			assertThat(result).hasStatus(204);
+			assertThat(result).hasStatus(202);
 		}
-		verify(snapshots).snapshot();
+		verify(snapshots).start();
 	}
 
 	@Test
