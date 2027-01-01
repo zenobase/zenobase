@@ -5,9 +5,9 @@
 		"prettier": "3.10.2",
 		"prettier-plugin-java": "2.12.0"
 	},
-	"packageManager": "pnpm@11.29.0+sha512.d913f9b37cd5fe6780052e809774edabb7bdcf69a6e6d9b8fd3b38bc052fa8a7d891b6c201a38fb504a07ffce2e5e8c262ef54fb8f57db62f22d353a30bc8a96",
+	"packageManager": "pnpm@11.29.2+sha512.38a5ee463ea4748b232469b40c244c154498f487290d92b4a4bb8f5305aaa86f1b2198dfc8534c8b7cdf24209f0b268756a4c75051b6291580bf95250b027588",
 	"engines": {
-		"node": "26.14.0",
-		"pnpm": "11.29.0"
+		"node": "26.15.1",
+		"pnpm": "11.29.2"
 	}
 }
