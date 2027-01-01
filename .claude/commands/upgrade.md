@@ -17,6 +17,7 @@ decisions on any major-version bumps, follow-up notes.
 - **Prettier** — `prettier` and `prettier-plugin-java` in the root
   `package.json`; keep in sync with the matching `<devDependencies>` block
   inside `spotless-maven-plugin` in `pom.xml`; include any spotless reformats
+- **Sentry CLI** — `@sentry/cli` in the root `package.json`
 - **Infra packages** in `infra/package.json`
 - **Compliance policy pack** — `@pulumi/aws-compliance-policies` and
   `@pulumi/compliance-policy-manager` in `infra/policy/package.json`; after
