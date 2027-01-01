@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import org.joda.time.DateTime;
+import org.jspecify.annotations.Nullable;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.opensearch._types.OpenSearchException;
 import org.opensearch.client.opensearch.snapshot.GetSnapshotResponse;
@@ -45,18 +46,36 @@ public class SnapshotManager {
 		}
 	}
 
+	/**
+	 * Creates a snapshot and waits for it to complete, which can take minutes if the repository is empty.
+	 */
 	public void snapshot() {
-		String snapshotId = String.valueOf(DateTime.now().getMillis() / 1000);
+		String snapshotId = newSnapshotId();
+		SnapshotInfo info = create(snapshotId, true);
+		String state = info != null ? info.state() : null;
+		if (!"SUCCESS".equals(state)) {
+			throw new IllegalStateException("Snapshot " + snapshotId + " did not succeed: " + state);
+		}
+	}
+
+	/**
+	 * Starts a snapshot without waiting for it to complete; {@link #findAll} shows its state.
+	 */
+	public void start() {
+		create(newSnapshotId(), false);
+	}
+
+	private static String newSnapshotId() {
+		return String.valueOf(DateTime.now().getMillis() / 1000);
+	}
+
+	private @Nullable SnapshotInfo create(String snapshotId, boolean wait) {
 		logger.info("Creating snapshot {}...", snapshotId);
 		try {
-			SnapshotInfo info = client
+			return client
 				.snapshot()
-				.create(c -> c.repository(repositoryName).snapshot(snapshotId).waitForCompletion(true))
+				.create(c -> c.repository(repositoryName).snapshot(snapshotId).waitForCompletion(wait))
 				.snapshot();
-			String state = info != null ? info.state() : null;
-			if (!"SUCCESS".equals(state)) {
-				throw new IllegalStateException("Snapshot " + snapshotId + " did not succeed: " + state);
-			}
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
