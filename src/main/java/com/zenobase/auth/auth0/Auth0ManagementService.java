@@ -131,7 +131,7 @@ public class Auth0ManagementService implements IdentityProvider {
 						);
 					}
 				});
-			return passkeys;
+			return List.copyOf(passkeys);
 		} catch (Exception e) {
 			logger.error("Failed to list Auth0 passkeys for user {}", externalId, e);
 			return List.of();

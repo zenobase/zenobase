@@ -204,7 +204,7 @@ public class EventRepository {
 				result.put(bucket.key(), bucket.docCount());
 			}
 		}
-		return result;
+		return Map.copyOf(result);
 	}
 
 	public void refresh(String bucketId) {
