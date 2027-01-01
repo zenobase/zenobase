@@ -231,19 +231,19 @@ Use this procedure to restore from an S3 snapshot into a new managed OpenSearch 
 
 ## Respond to a missed or failed snapshot
 
-The nightly snapshot (01:00 UTC) reports to the `snapshot` cron monitor in Sentry, which alerts if the job fails, runs
-for more than 30 minutes or hasn't started by 01:30. The monitor's settings are in `SnapshotJob`: each run overwrites
-changes made in Sentry.
+The scheduled snapshot reports to the `snapshot` cron monitor in Sentry, which alerts if a run fails, takes too long or
+doesn't start on time. The schedule and the monitor's settings are in `SnapshotJob`: each run overwrites changes made in
+Sentry.
 
-- **Missed**: no task was running at 01:00, `GET /status` shows that the scheduler is disabled or the API is read-only,
-  or an earlier job is stuck (all jobs share one thread; restart the task to recover).
+- **Missed**: no task was running at the scheduled time, `GET /status` shows that the scheduler is disabled or the
+  API is read-only, or an earlier job is stuck (all jobs share one thread; restart the task to recover).
 - **Failed or timed out**: see the errors in Sentry or the CloudWatch logs.
 
 Once fixed, take a snapshot with `POST /snapshots/` (as a superuser). The Sentry issue only resolves after the next
-successful nightly run.
+successful scheduled run.
 
-Before disabling the scheduler or making the API read-only over 01:00 UTC, pause the monitor in Sentry, and resume it
-afterwards.
+Before disabling the scheduler or making the API read-only when a snapshot is due, pause the monitor in Sentry, and
+resume it afterwards.
 
 ## Connect to OpenSearch
 
