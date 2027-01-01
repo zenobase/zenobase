@@ -275,7 +275,7 @@ new aws.ecr.LifecyclePolicy("zenobase-api-lifecycle", {
             action: { type: "expire" },
         }],
     }),
-});
+}, { deleteBeforeReplace: true }); // otherwise deleting the old policy after the replacement removes the new one
 
 // ---------- S3 buckets ----------
 
