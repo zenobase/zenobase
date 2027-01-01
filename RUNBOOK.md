@@ -30,7 +30,7 @@ task starts, passes health checks, then the old task is drained automatically.
 
 5. Monitor the deployment in the AWS Console (ECS, or CloudWatch Logs)
 
-Roll back to a previous image:
+Roll back to a previous image (ECR keeps the last 50):
 
 ```sh
 cd infra
@@ -66,7 +66,8 @@ Use this procedure to rebuild the database by replaying the entire command histo
 
     ECS starts a new task that connects to the new OpenSearch domain and
     replays all commands from the old domain. The old task continues serving
-    traffic during the replay.
+    traffic during the replay. The OpenSearch alarms switch to the new domain
+    right away, so the old one is no longer monitored.
 
 2. Monitor replay progress in the AWS Console (ECS or CloudWatch Logs)
 
