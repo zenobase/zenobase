@@ -2,8 +2,10 @@ package com.zenobase.jobs;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.zenobase.json.Nodes;
+import io.sentry.MonitorConfig;
 import org.joda.time.LocalTime;
 import org.joda.time.Period;
+import org.jspecify.annotations.Nullable;
 
 public abstract class Job {
 
@@ -27,6 +29,13 @@ public abstract class Job {
 
 	public Period getPeriod() {
 		return period;
+	}
+
+	/**
+	 * If set, runs are reported to a Sentry cron monitor that uses the label as its slug.
+	 */
+	public @Nullable MonitorConfig getMonitorConfig() {
+		return null;
 	}
 
 	public abstract void run();

@@ -4,7 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.zenobase.json.Nodes;
 import com.zenobase.services.Bus;
+import io.sentry.Hint;
+import io.sentry.MonitorConfig;
+import io.sentry.MonitorSchedule;
+import io.sentry.Sentry;
+import io.sentry.SentryEnvelope;
+import io.sentry.SentryItemType;
+import io.sentry.transport.ITransport;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -102,9 +113,74 @@ public class SchedulerTest {
 	}
 
 	@Test
+	public void testMonitoredJobChecksIn() throws Exception {
+		var checkIns = captureCheckIns(mockMonitoredJob());
+		assertThat(checkIns)
+			.extracting(c -> c.path("status").asText())
+			.containsExactly("in_progress", "ok");
+		assertThat(checkIns)
+			.extracting(c -> c.path("monitor_slug").asText())
+			.containsOnly("monitored");
+		assertThat(checkIns.getFirst().at("/monitor_config/schedule/value").asText()).isEqualTo("0 1 * * *");
+	}
+
+	@Test
+	public void testMonitoredJobChecksInFailure() throws Exception {
+		var job = mockMonitoredJob();
+		doThrow(RuntimeException.class).when(job).run();
+		assertThat(captureCheckIns(job))
+			.extracting(c -> c.path("status").asText())
+			.containsExactly("in_progress", "error");
+	}
+
+	@Test
+	public void testMonitoredJobDoesNotCheckInWhenSkipped() throws Exception {
+		when(bus.isSchedulerDisabled()).thenReturn(true);
+		assertThat(captureCheckIns(mockMonitoredJob())).isEmpty();
+	}
+
+	@Test
+	public void testUnmonitoredJobDoesNotCheckIn() throws Exception {
+		assertThat(captureCheckIns(new FakeJob())).isEmpty();
+	}
+
+	@Test
 	public void testCloseShutsDownExecutor() {
 		new Scheduler(bus, Set.of(), executor).close();
 		verify(executor).shutdownNow();
+	}
+
+	private static Job mockMonitoredJob() {
+		var job = mock(Job.class);
+		when(job.getLabel()).thenReturn("monitored");
+		when(job.getBegin()).thenReturn(new LocalTime(1, 0));
+		when(job.getPeriod()).thenReturn(Period.days(1));
+		when(job.getMonitorConfig()).thenReturn(new MonitorConfig(MonitorSchedule.crontab("0 1 * * *")));
+		return job;
+	}
+
+	private List<JsonNode> captureCheckIns(Job job) throws Exception {
+		var transport = mock(ITransport.class);
+		Sentry.init(options -> {
+			options.setDsn("https://key@localhost/1");
+			options.setTransportFactory((o, requestDetails) -> transport);
+		});
+		try {
+			captureScheduledRunnable(job).run();
+		} finally {
+			Sentry.close();
+		}
+		var envelopes = ArgumentCaptor.forClass(SentryEnvelope.class);
+		verify(transport, atLeast(0)).send(envelopes.capture(), any(Hint.class));
+		List<JsonNode> checkIns = new ArrayList<>();
+		for (var envelope : envelopes.getAllValues()) {
+			for (var item : envelope.getItems()) {
+				if (item.getHeader().getType() == SentryItemType.CheckIn) {
+					checkIns.add(Nodes.MAPPER.readTree(item.getData()));
+				}
+			}
+		}
+		return checkIns;
 	}
 
 	private Runnable captureScheduledRunnable(Job job) {
