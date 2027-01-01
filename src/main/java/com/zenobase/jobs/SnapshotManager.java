@@ -49,7 +49,14 @@ public class SnapshotManager {
 		String snapshotId = String.valueOf(DateTime.now().getMillis() / 1000);
 		logger.info("Creating snapshot {}...", snapshotId);
 		try {
-			client.snapshot().create(c -> c.repository(repositoryName).snapshot(snapshotId).waitForCompletion(true));
+			SnapshotInfo info = client
+				.snapshot()
+				.create(c -> c.repository(repositoryName).snapshot(snapshotId).waitForCompletion(true))
+				.snapshot();
+			String state = info != null ? info.state() : null;
+			if (!"SUCCESS".equals(state)) {
+				throw new IllegalStateException("Snapshot " + snapshotId + " did not succeed: " + state);
+			}
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}

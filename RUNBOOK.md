@@ -30,7 +30,7 @@ task starts, passes health checks, then the old task is drained automatically.
 
 5. Monitor the deployment in the AWS Console (ECS, or CloudWatch Logs)
 
-Roll back to a previous image:
+Roll back to a previous image (ECR keeps the last 50):
 
 ```sh
 cd infra
@@ -66,7 +66,8 @@ Use this procedure to rebuild the database by replaying the entire command histo
 
     ECS starts a new task that connects to the new OpenSearch domain and
     replays all commands from the old domain. The old task continues serving
-    traffic during the replay.
+    traffic during the replay. The OpenSearch alarms switch to the new domain
+    right away, so the old one is no longer monitored.
 
 2. Monitor replay progress in the AWS Console (ECS or CloudWatch Logs)
 
@@ -227,6 +228,22 @@ Use this procedure to restore from an S3 snapshot into a new managed OpenSearch 
     pulumi config rm zenobase:bastionEnabled
     ../deploy.sh
     ```
+
+## Respond to a missed or failed snapshot
+
+The scheduled snapshot reports to the `snapshot` cron monitor in Sentry, which alerts if a run fails, takes too long or
+doesn't start on time. The schedule and the monitor's settings are in `SnapshotJob`: each run overwrites changes made in
+Sentry.
+
+- **Missed**: no task was running at the scheduled time, `GET /status` shows that the scheduler is disabled or the
+  API is read-only, or an earlier job is stuck (all jobs share one thread; restart the task to recover).
+- **Failed or timed out**: see the errors in Sentry or the CloudWatch logs.
+
+Once fixed, take a snapshot with `POST /snapshots/` (as a superuser). The Sentry issue only resolves after the next
+successful scheduled run.
+
+Before disabling the scheduler or making the API read-only when a snapshot is due, pause the monitor in Sentry, and
+resume it afterwards.
 
 ## Connect to OpenSearch
 

@@ -1,5 +1,6 @@
 package com.zenobase.jobs;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 import com.zenobase.repositories.IndexManager;
@@ -18,5 +19,10 @@ public class SnapshotJobTest {
 		job.run();
 
 		verify(snapshots).snapshot();
+	}
+
+	@Test
+	public void testMonitorSchedule() {
+		assertThat(job.getMonitorConfig().getSchedule().getValue()).isEqualTo("0 1 * * *");
 	}
 }

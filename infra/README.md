@@ -9,6 +9,7 @@ The Pulumi program in this directory manages the following AWS resources:
 - Secrets Manager, stores API keys
 - Web Application Firewall (WAF), protects access to the ALB
 - CloudWatch Logs, collects logs from ECS and OpenSearch
+- CloudWatch alarms, email `alarmEmail` about ALB and OpenSearch problems
 - Amazon Simple Email Service, sends transactional emails
 - S3 buckets for storing ALB logs and OpenSearch snapshots
 - (Transient) EC2 bastion instances, used for troubleshooting

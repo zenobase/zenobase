@@ -266,16 +266,16 @@ new aws.ecr.LifecyclePolicy("zenobase-api-lifecycle", {
     policy: JSON.stringify({
         rules: [{
             rulePriority: 1,
-            description: "Keep only the last 10 images",
+            description: "Keep only the last 50 images",
             selection: {
                 tagStatus: "any",
                 countType: "imageCountMoreThan",
-                countNumber: 10,
+                countNumber: 50, // deploys are manual, so the running image can be many builds old
             },
             action: { type: "expire" },
         }],
     }),
-});
+}, { deleteBeforeReplace: true }); // otherwise deleting the old policy after the replacement removes the new one
 
 // ---------- S3 buckets ----------
 
@@ -954,6 +954,78 @@ new aws.cloudwatch.MetricAlarm("zenobase-5xx-errors", {
     comparisonOperator: "GreaterThanOrEqualToThreshold",
     treatMissingData: "notBreaching",
     alarmActions: [alarmTopic.arn],
+});
+
+new aws.cloudwatch.MetricAlarm("zenobase-elb-5xx-errors", {
+    alarmDescription: "ALB is generating 5xx errors itself (targets unreachable, timing out or closing connections)",
+    namespace: "AWS/ApplicationELB",
+    metricName: "HTTPCode_ELB_5XX_Count",
+    dimensions: {
+        LoadBalancer: alb.arnSuffix,
+    },
+    statistic: "Sum",
+    period: 300,
+    evaluationPeriods: 2,
+    threshold: 10,
+    comparisonOperator: "GreaterThanOrEqualToThreshold",
+    treatMissingData: "notBreaching", // only reported when nonzero
+    alarmActions: [alarmTopic.arn],
+});
+
+const osAlarmDefaults = {
+    namespace: "AWS/ES",
+    dimensions: {
+        ClientId: accountId,
+        DomainName: osDomain.domainName,
+    },
+    // Keep the current state; zenobase-os-writes-blocked covers a domain that stops reporting.
+    treatMissingData: "ignore",
+    alarmActions: [alarmTopic.arn],
+};
+
+new aws.cloudwatch.MetricAlarm("zenobase-os-status-red", {
+    ...osAlarmDefaults,
+    alarmDescription: "OpenSearch cluster status is red: at least one primary shard is unallocated",
+    metricName: "ClusterStatus.red",
+    statistic: "Maximum",
+    period: 60,
+    evaluationPeriods: 3, // creating an index can turn the status red for a moment
+    threshold: 1,
+    comparisonOperator: "GreaterThanOrEqualToThreshold",
+});
+
+new aws.cloudwatch.MetricAlarm("zenobase-os-writes-blocked", {
+    ...osAlarmDefaults,
+    alarmDescription: "OpenSearch is blocking writes, or has stopped reporting metrics",
+    metricName: "ClusterIndexWritesBlocked",
+    statistic: "Maximum",
+    period: 300,
+    evaluationPeriods: 2,
+    threshold: 1,
+    comparisonOperator: "GreaterThanOrEqualToThreshold",
+    treatMissingData: "breaching",
+});
+
+new aws.cloudwatch.MetricAlarm("zenobase-os-low-storage", {
+    ...osAlarmDefaults,
+    alarmDescription: "OpenSearch has less than 4 GiB of free storage; writes are blocked when it runs out",
+    metricName: "FreeStorageSpace",
+    statistic: "Minimum",
+    period: 300,
+    evaluationPeriods: 3,
+    threshold: 4096, // MiB; excludes the 20% of the volume that AWS reserves. Replays have dropped to ~4.9 GB.
+    comparisonOperator: "LessThanThreshold",
+});
+
+new aws.cloudwatch.MetricAlarm("zenobase-os-jvm-memory-pressure", {
+    ...osAlarmDefaults,
+    alarmDescription: "OpenSearch JVM memory pressure is above 92%; writes are blocked after 30 minutes",
+    metricName: "JVMMemoryPressure",
+    statistic: "Maximum",
+    period: 60,
+    evaluationPeriods: 10,
+    threshold: 92,
+    comparisonOperator: "GreaterThanThreshold",
 });
 
 // ---------- Exports ----------
