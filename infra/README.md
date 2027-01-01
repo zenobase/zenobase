@@ -68,12 +68,13 @@ ECS injects this secret as the `APPLICATION_CONF` environment variable, which th
 
 ## Bootstrap
 
-1. Run `../deploy.sh` locally to create all infrastructure (including the GitHub Actions IAM role).
-2. Configure the GitHub Actions role ARN:
+1. Run `../deploy.sh` locally to create all infrastructure (including the GitHub Actions IAM roles).
+2. Configure the GitHub Actions role ARNs (the Deploy and Build workflows use separate roles):
     ```sh
     gh variable set AWS_ROLE_ARN --body "$(pulumi stack output ghActionsRoleArn)"
+    gh variable set AWS_BUILD_ROLE_ARN --body "$(pulumi stack output ghActionsBuildRoleArn)"
     ```
-3. Create the `prod` GitHub environment, limited to `main`. The role only trusts jobs running in it.
+3. Create the `prod` GitHub environment, limited to `main`. The deploy role only trusts jobs running in it; the build role trusts jobs on `main` that have no environment.
     ```sh
     gh api -X PUT repos/zenobase/zenobase/environments/prod --input - <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
     gh api -X POST repos/zenobase/zenobase/environments/prod/deployment-branch-policies -f name=main -f type=branch

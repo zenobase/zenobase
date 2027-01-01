@@ -1,1 +1,4 @@
+allowBuilds:
+    # The binary comes from the platform package; the install script only downloads it as a fallback.
+    "@sentry/cli": false
 minimumReleaseAge: 2880

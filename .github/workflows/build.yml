@@ -17,13 +17,13 @@ on:
 env:
     AWS_REGION: us-east-1
 
+permissions:
+    contents: read
+
 jobs:
-    build-and-push:
+    # Runs dependency code, so it gets no AWS access.
+    build:
         runs-on: ubuntu-26.04-arm
-        environment: prod
-        permissions:
-            id-token: write
-            contents: read
         steps:
             # Pull the image OpenSearchTestSupport starts while Maven builds and runs unit tests
             - name: Pre-pull OpenSearch image
@@ -47,10 +47,36 @@ jobs:
                   files: target/site/jacoco/jacoco.xml
                   flags: backend
 
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: app
+                  path: |
+                      target/zenobase.jar
+                      target/libs/
+                  if-no-files-found: error
+                  compression-level: 0 # jars are already compressed
+                  retention-days: 1
+
+    # The role trusts any job on main that has id-token: write and no environment.
+    push:
+        needs: build
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-26.04-arm
+        permissions:
+            id-token: write
+            contents: read
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/download-artifact@v8
+              with:
+                  name: app
+                  path: target
+
             - name: Configure AWS credentials
               uses: aws-actions/configure-aws-credentials@v6.3.3
               with:
-                  role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+                  role-to-assume: ${{ vars.AWS_BUILD_ROLE_ARN }}
                   aws-region: ${{ env.AWS_REGION }}
 
             - name: Login to ECR
@@ -73,11 +99,26 @@ jobs:
                   cache-from: type=gha
                   cache-to: type=gha,mode=max
 
+    sentry-release:
+        needs: push
+        runs-on: ubuntu-26.04
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: pnpm/action-setup@v6.1.1
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version-file: .nvmrc
+
+            - name: Install sentry-cli
+              run: pnpm install --frozen-lockfile
+
             - name: Create Sentry release
               run: |
-                  npx @sentry/cli@3 releases new "${{ github.sha }}"
-                  npx @sentry/cli@3 releases set-commits "${{ github.sha }}" --auto
-                  npx @sentry/cli@3 releases finalize "${{ github.sha }}"
+                  pnpm exec sentry-cli releases new "${{ github.sha }}"
+                  pnpm exec sentry-cli releases set-commits "${{ github.sha }}" --auto
+                  pnpm exec sentry-cli releases finalize "${{ github.sha }}"
               env:
                   SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
                   SENTRY_ORG: zenobase
