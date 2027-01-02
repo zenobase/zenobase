@@ -284,7 +284,7 @@ so no SSH keys or open inbound ports are required. Requests to OpenSearch must b
     ../deploy.sh
     ```
 
-The bastion creates a `t4g.nano` instance, a security group, an IAM role with SSM access, and an ingress rule on the OpenSearch security group. The instance, its security group and the ingress rule are removed when disabled; the IAM role stays.
+The bastion creates a `t4g.nano` instance, a security group, an IAM role with SSM access, and an ingress rule on the OpenSearch security group. When disabled, all of these are removed except the IAM role, which loses its access to OpenSearch.
 
 ## Run a script
 
