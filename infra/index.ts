@@ -399,6 +399,7 @@ const osDomain = new aws.opensearch.Domain(`zenobase-os-${opensearchDomain}`, {
     },
     domainEndpointOptions: {
         enforceHttps: true,
+        tlsSecurityPolicy: "Policy-Min-TLS-1-2-PFS-2023-10",
     },
     nodeToNodeEncryption: {
         enabled: true,
@@ -406,12 +407,12 @@ const osDomain = new aws.opensearch.Domain(`zenobase-os-${opensearchDomain}`, {
     encryptAtRest: {
         enabled: true,
     },
-    accessPolicies: pulumi.all([accountId, ecsTaskRole.arn, osSnapshotRole.arn, bastionRole.arn]).apply(([account, taskArn, snapshotArn, bastionArn]) => JSON.stringify({
+    accessPolicies: pulumi.all([accountId, ecsTaskRole.arn, bastionRole.arn]).apply(([account, taskArn, bastionArn]) => JSON.stringify({
         Version: "2012-10-17",
         Statement: [{
             Effect: "Allow",
-            Principal: { AWS: [taskArn, snapshotArn, bastionArn] },
-            Action: "es:*",
+            Principal: { AWS: bastionEnabled ? [taskArn, bastionArn] : [taskArn] },
+            Action: "es:ESHttp*",
             Resource: `arn:aws:es:${region}:${account}:domain/${opensearchDomain}/*`,
         }],
     })),
@@ -444,24 +445,26 @@ new aws.iam.RolePolicy("zenobase-os-snapshot-policy", {
     })),
 });
 
-new aws.iam.RolePolicy("zenobase-bastion-opensearch", {
-    role: bastionRole.name,
-    policy: pulumi.all([osDomain.arn, osSnapshotRole.arn]).apply(([domainArn, snapshotRoleArn]) => JSON.stringify({
-        Version: "2012-10-17",
-        Statement: [
-            {
-                Effect: "Allow",
-                Action: "es:ESHttp*",
-                Resource: `${domainArn}/*`,
-            },
-            {
-                Effect: "Allow",
-                Action: "iam:PassRole",
-                Resource: snapshotRoleArn,
-            },
-        ],
-    })),
-});
+if (bastionEnabled) {
+    new aws.iam.RolePolicy("zenobase-bastion-opensearch", {
+        role: bastionRole.name,
+        policy: pulumi.all([osDomain.arn, osSnapshotRole.arn]).apply(([domainArn, snapshotRoleArn]) => JSON.stringify({
+            Version: "2012-10-17",
+            Statement: [
+                {
+                    Effect: "Allow",
+                    Action: "es:ESHttp*",
+                    Resource: `${domainArn}/*`,
+                },
+                {
+                    Effect: "Allow",
+                    Action: "iam:PassRole",
+                    Resource: snapshotRoleArn,
+                },
+            ],
+        })),
+    });
+}
 
 // ---------- IAM ----------
 
@@ -919,7 +922,8 @@ new aws.ecs.Service("zenobase-service", {
         containerName: "api",
         containerPort: 9000,
     }],
-    healthCheckGracePeriodSeconds: 21600, // 6 hours: allow time for replay/rebuild before ALB health checks matter
+    // A replay or rebuild can take hours before the task is ready; a normal start shouldn't.
+    healthCheckGracePeriodSeconds: opensearchReplayDomain || opensearchRebuildDomain ? 21600 : 300,
     deploymentCircuitBreaker: {
         enable: true,
         rollback: true,
