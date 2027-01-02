@@ -19,10 +19,12 @@ RUN case "$TARGETARCH" in arm64) arch=armv8 ;; amd64) arch=x86_64 ;; *) echo "Un
 WORKDIR /app
 USER app
 
+# guice_custom_class_loading=CHILD keeps Guice from using deprecated sun.misc.Unsafe methods
 ENTRYPOINT ["java", \
     "-Dconfig.file=/etc/app/prod.yaml", \
     "-Duser.timezone=UTC", \
     "-Dlogback.configurationFile=/etc/app/logback.xml", \
+    "-Dguice_custom_class_loading=CHILD", \
     "-XX:+UseContainerSupport", \
     "-XX:MaxRAMPercentage=75.0", \
     "-XX:-UsePerfData", \
