@@ -7,14 +7,20 @@ import com.zenobase.json.Nodes;
 import com.zenobase.models.Bucket;
 import com.zenobase.models.Identity;
 import com.zenobase.oauth.Authorization;
+import com.zenobase.services.QuotaException;
 import com.zenobase.tasks.AccessRefusedException;
 import com.zenobase.tasks.IncompleteCredentialsException;
+import com.zenobase.tasks.InvalidStatusException;
 import com.zenobase.tasks.MissingCredentialsException;
 import com.zenobase.tasks.OAuthCredentials;
 import com.zenobase.tasks.Task;
 import io.helidon.webclient.http1.Http1ClientResponse;
+import java.util.stream.Stream;
 import org.joda.time.DateTime;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 public class TaskControllerHttpGetTest extends TaskControllerTestSupport {
 
@@ -102,13 +108,22 @@ public class TaskControllerHttpGetTest extends TaskControllerTestSupport {
 		}
 	}
 
-	@Test
-	public void testGetStaleTaskFailedRefresh() {
+	static Stream<Arguments> failures() {
+		return Stream.of(
+			Arguments.of(new RuntimeException(), 500),
+			Arguments.of(new InvalidStatusException("https://example.com", 503, ""), 503),
+			Arguments.of(new QuotaException(1, 2), 403)
+		);
+	}
+
+	@ParameterizedTest
+	@MethodSource("failures")
+	public void testGetStaleTaskFailedRefresh(Throwable failure, int status) {
 		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
 		when(tasks.find(task.getId())).thenReturn(task.copy());
-		doThrow(new RuntimeException()).when(refresher).refresh(any(Task.class));
+		doThrow(failure).when(refresher).refresh(any(Task.class));
 		try (Http1ClientResponse result = call(task.getId())) {
-			assertThat(result).hasStatus(500);
+			assertThat(result).hasStatus(status);
 		}
 	}
 

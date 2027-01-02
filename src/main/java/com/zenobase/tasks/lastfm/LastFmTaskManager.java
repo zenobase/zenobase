@@ -44,6 +44,11 @@ public class LastFmTaskManager extends OAuthTaskManager {
 	}
 
 	@Override
+	public int maxConcurrency() {
+		return RateLimiters.MAX_CONCURRENCY;
+	}
+
+	@Override
 	public LastFmTask newTask(String bucketId, Identity principal, ObjectNode settings) {
 		DateTimeZone timezone = DateTimeZone.forID(
 			MoreObjects.firstNonNull(settings.path("timezone").textValue(), "UTC")

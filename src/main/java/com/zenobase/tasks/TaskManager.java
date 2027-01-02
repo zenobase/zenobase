@@ -17,6 +17,19 @@ public abstract class TaskManager {
 		return type;
 	}
 
+	/** The external service this manager calls. Managers of the same service share its concurrency limit. */
+	public String getService() {
+		return type;
+	}
+
+	/**
+	 * How many refreshes may run against the service at once. Managers with a rate limiter should return
+	 * {@link RateLimiters#MAX_CONCURRENCY}.
+	 */
+	public int maxConcurrency() {
+		return Integer.MAX_VALUE;
+	}
+
 	public abstract Task newTask(String bucketId, Identity principal, ObjectNode settings);
 
 	public abstract @Nullable Command execute(Task task);

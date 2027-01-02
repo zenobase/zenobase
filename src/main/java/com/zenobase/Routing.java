@@ -177,6 +177,11 @@ class Routing {
 		routing.post("/tasks/{taskId}", task::update);
 		routing.delete("/tasks/{taskId}", task::delete);
 
+		// Refreshes
+		var refresh = injector.getInstance(RefreshController.class);
+		routing.post("/refreshes/", refresh::post);
+		routing.get("/refreshes/{refreshId}", refresh::get);
+
 		// Credentials callback (third-party OAuth provider redirect target)
 		var credentialsCallback = injector.getInstance(CredentialsCallbackController.class);
 		routing.get("/oauth/callback/{id}", credentialsCallback::callback);

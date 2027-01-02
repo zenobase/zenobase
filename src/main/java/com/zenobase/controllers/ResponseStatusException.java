@@ -57,6 +57,10 @@ public final class ResponseStatusException extends RuntimeException {
 		return new ResponseStatusException(Status.INTERNAL_SERVER_ERROR_500, message);
 	}
 
+	public static ResponseStatusException serviceUnavailable(String message) {
+		return new ResponseStatusException(Status.SERVICE_UNAVAILABLE_503, message);
+	}
+
 	public void send(ServerResponse res) {
 		String message = getMessage();
 		if (message == null) {

@@ -12,6 +12,7 @@ import com.zenobase.repositories.UserRepository;
 import com.zenobase.services.Bus;
 import com.zenobase.services.CommandRebuild;
 import com.zenobase.services.CommandReplay;
+import com.zenobase.tasks.TaskQueue;
 import io.helidon.common.media.type.MediaTypes;
 import io.helidon.config.Config;
 import io.helidon.config.ConfigSources;
@@ -168,7 +169,7 @@ public class Main {
 					.allowOrigins(allowedOrigins)
 					.allowMethods(Set.of("GET", "POST", "PUT", "DELETE", "OPTIONS"))
 					.allowHeaders(Set.of("*"))
-					.exposeHeaders(Set.of("Link", "Location", "X-Command-ID", "X-Credentials"))
+					.exposeHeaders(Set.of("Link", "Location", "Retry-After", "X-Command-ID", "X-Credentials"))
 					.allowCredentials(true)
 					.maxAge(Duration.ofHours(1))
 					.build()
@@ -195,6 +196,7 @@ public class Main {
 		io.helidon.Main.addShutdownHandler(() -> {
 			logger.info("Shutting down...");
 			injector.getInstance(Scheduler.class).close();
+			injector.getInstance(TaskQueue.class).close();
 			injector.getInstance(IndexManager.class).close();
 			injector.getInstance(Bus.class).close();
 			injector.getInstance(JvmMetricsEmfTask.class).close();

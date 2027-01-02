@@ -44,6 +44,11 @@ public class GoodreadsTaskManager extends OAuthTaskManager {
 	}
 
 	@Override
+	public int maxConcurrency() {
+		return RateLimiters.MAX_CONCURRENCY;
+	}
+
+	@Override
 	public Task newTask(String bucketId, Identity principal, ObjectNode settings) {
 		DateTime marker = parseMarker(settings.path("marker").textValue());
 		String tag = Preconditions.checkNotNull(settings.path("tag").textValue());
