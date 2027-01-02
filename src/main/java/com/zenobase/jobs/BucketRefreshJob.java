@@ -2,7 +2,6 @@ package com.zenobase.jobs;
 
 import com.google.common.base.Stopwatch;
 import com.google.common.collect.Iterables;
-import com.zenobase.models.Bucket;
 import com.zenobase.models.Identity;
 import com.zenobase.models.Role;
 import com.zenobase.models.User;
@@ -12,10 +11,9 @@ import com.zenobase.queries.UserQuery;
 import com.zenobase.repositories.BucketRepository;
 import com.zenobase.repositories.TaskRepository;
 import com.zenobase.repositories.UserRepository;
-import com.zenobase.tasks.CredentialsException;
-import com.zenobase.tasks.ExternalServiceErrors;
+import com.zenobase.tasks.Refresh;
 import com.zenobase.tasks.Task;
-import com.zenobase.tasks.TaskRefresher;
+import com.zenobase.tasks.TaskQueue;
 import jakarta.inject.Inject;
 import java.util.HashMap;
 import java.util.Map;
@@ -33,27 +31,22 @@ public class BucketRefreshJob extends Job {
 	private final BucketRepository buckets;
 	private final UserRepository users;
 	private final TaskRepository tasks;
-	private final TaskRefresher refresher;
+	private final TaskQueue queue;
 
 	@Inject
-	public BucketRefreshJob(
-		BucketRepository buckets,
-		UserRepository users,
-		TaskRepository tasks,
-		TaskRefresher refresher
-	) {
+	public BucketRefreshJob(BucketRepository buckets, UserRepository users, TaskRepository tasks, TaskQueue queue) {
 		super("refresh buckets", new LocalTime(2, 0), Period.hours(6));
 		this.buckets = buckets;
 		this.users = users;
 		this.tasks = tasks;
-		this.refresher = refresher;
+		this.queue = queue;
 	}
 
 	@Override
 	public void run() {
 		Stopwatch timer = Stopwatch.createStarted();
 		var counter = new AtomicInteger();
-		logger.warn("Refreshing buckets...");
+		logger.warn("Enqueueing bucket refreshes...");
 		// Only users with a quota get their buckets refreshed.
 		Map<Identity, User> owners = new HashMap<>();
 		users.find(new UserQuery().hasQuota(), user -> owners.put(user.asIdentity(), user));
@@ -67,43 +60,14 @@ public class BucketRefreshJob extends Job {
 						0,
 						100
 					)) {
-						if (refresh(task, bucket, owner)) {
-							counter.incrementAndGet();
-						}
+						queue.enqueue(task, Refresh.Priority.BACKGROUND);
+						counter.incrementAndGet();
 					}
 				} catch (Throwable e) {
 					logger.error("Couldn't refresh bucket {} for {}", bucket.getId(), owner.getName(), e);
 				}
 			}
 		});
-		logger.warn("Refreshed {} buckets in {} ms", counter, timer.elapsed(TimeUnit.MILLISECONDS));
-	}
-
-	private boolean refresh(Task task, Bucket bucket, User owner) {
-		try {
-			refresher.refresh(task, bucket);
-			return true;
-		} catch (Throwable e) {
-			if (e instanceof CredentialsException || ExternalServiceErrors.isTransient(e)) {
-				logger.warn(
-					"Couldn't refresh task {} ({}) in bucket {} for {}: {}",
-					task.getId(),
-					task.getType(),
-					bucket.getId(),
-					owner.getName(),
-					e.getMessage()
-				);
-			} else {
-				logger.error(
-					"Couldn't refresh task {} ({}) in bucket {} for {}",
-					task.getId(),
-					task.getType(),
-					bucket.getId(),
-					owner.getName(),
-					e
-				);
-			}
-			return false;
-		}
+		logger.warn("Enqueued {} tasks in {} ms", counter, timer.elapsed(TimeUnit.MILLISECONDS));
 	}
 }

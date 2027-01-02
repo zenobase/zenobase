@@ -33,6 +33,7 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 
 	private static final Logger logger = LoggerFactory.getLogger(NetatmoTaskManager.class);
 
+	private static final RateLimiter RATE_LIMITER = RateLimiters.create(4);
 	private static final long WINDOW_SEC_MAX = Duration.ofDays(7).toSeconds();
 	private static final long WINDOW_SEC_HOURLY = Duration.ofDays(60).toSeconds();
 	private static final long MAX_WINDOW_SEC = Duration.ofDays(365).toSeconds();
@@ -42,6 +43,11 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 	@Inject
 	public NetatmoTaskManager(NetatmoCredentialsManager credentialsManager) {
 		super(NetatmoTask.TYPE, credentialsManager);
+	}
+
+	@Override
+	public int maxConcurrency() {
+		return RateLimiters.MAX_CONCURRENCY;
 	}
 
 	@Override
@@ -147,6 +153,12 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 		return new Progress(events, fromSec >= toSec);
 	}
 
+	@Override
+	protected Response send(OAuthRequest request, OAuthCredentials credentials) {
+		RATE_LIMITER.acquire();
+		return super.send(request, credentials);
+	}
+
 	private class DevicesQuery {
 
 		private final OAuthCredentials credentials;
@@ -164,7 +176,6 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 
 	private class MeasurementsQuery {
 
-		private final RateLimiter rate = RateLimiters.create(4);
 		private final Identity principal;
 		private final OAuthCredentials credentials;
 		private final Device device;
@@ -194,7 +205,6 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 				"type",
 				"Temperature,Pressure,Noise,Humidity,CO2,GustStrength," + (hourly ? "sum_rain" : "Rain")
 			);
-			rate.acquire();
 			Response response = send(request, credentials);
 			return new MeasurementsResult(parseObject(response), principal, device, hourly);
 		}

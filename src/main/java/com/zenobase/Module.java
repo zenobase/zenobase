@@ -120,6 +120,7 @@ class Module extends AbstractModule {
 		bind(ExternalClientRepository.class).in(Singleton.class);
 		bind(TaskRepository.class).in(Singleton.class);
 		bind(TaskRefresher.class).in(Singleton.class);
+		bind(TaskQueue.class).in(Singleton.class);
 		bind(CredentialsRepository.class).in(Singleton.class);
 		bind(QuotaManager.class).in(Singleton.class);
 		bind(Scheduler.class).asEagerSingleton();
@@ -272,6 +273,7 @@ class Module extends AbstractModule {
 		bind(WhoController.class).in(Singleton.class);
 		bind(TaskController.class).in(Singleton.class);
 		bind(TaskListController.class).in(Singleton.class);
+		bind(RefreshController.class).in(Singleton.class);
 		bind(CredentialsController.class).in(Singleton.class);
 		bind(CredentialsListController.class).in(Singleton.class);
 		bind(CredentialsCallbackController.class).in(Singleton.class);

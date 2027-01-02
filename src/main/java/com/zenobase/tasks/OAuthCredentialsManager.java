@@ -9,6 +9,7 @@ import com.zenobase.oauth.ExpiringToken;
 import com.zenobase.oauth.OAuth2TokenExtractor;
 import com.zenobase.repositories.CredentialsRepository;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 import org.scribe.builder.ServiceBuilder;
 import org.scribe.builder.api.Api;
@@ -24,6 +25,10 @@ import org.slf4j.LoggerFactory;
 public abstract class OAuthCredentialsManager extends CredentialsManager {
 
 	private static final Logger logger = LoggerFactory.getLogger(OAuthCredentialsManager.class);
+
+	// Without timeouts, requests that hang would eventually take up all the refreshes that can run at once.
+	private static final int CONNECT_TIMEOUT_SECONDS = 10;
+	private static final int READ_TIMEOUT_SECONDS = 60;
 
 	private final CredentialsRepository repository;
 	private final Api provider;
@@ -143,6 +148,8 @@ public abstract class OAuthCredentialsManager extends CredentialsManager {
 	 * requests (Goodreads) don't.
 	 */
 	protected Response execute(OAuthRequest request) {
+		request.setConnectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+		request.setReadTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS);
 		return request.send();
 	}
 

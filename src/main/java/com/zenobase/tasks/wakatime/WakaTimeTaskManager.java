@@ -38,6 +38,11 @@ public class WakaTimeTaskManager extends OAuthTaskManager {
 	}
 
 	@Override
+	public int maxConcurrency() {
+		return RateLimiters.MAX_CONCURRENCY;
+	}
+
+	@Override
 	public Task newTask(String bucketId, Identity principal, ObjectNode settings) {
 		String tag = Strings.emptyToNull(settings.path("tag").textValue());
 		String marker = DateTime.parse(settings.path("marker").textValue()).toString();

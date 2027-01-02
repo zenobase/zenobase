@@ -11,18 +11,16 @@ import com.zenobase.models.Role;
 import com.zenobase.models.User;
 import com.zenobase.repositories.BucketRepository;
 import com.zenobase.services.CommandDispatcher;
-import com.zenobase.services.LocalBus;
 import io.sentry.ISpan;
 import io.sentry.Sentry;
 import io.sentry.SpanStatus;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
 import org.mockito.MockedStatic;
+import org.scribe.model.Token;
 
 public class TaskRefresherTest {
 
@@ -47,70 +45,36 @@ public class TaskRefresherTest {
 		when(manager.execute(task)).thenReturn(command);
 		when(dispatcher.dispatch(ArgumentMatchers.any(Command.class))).thenReturn(commandId);
 
-		new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task);
+		new TaskRefresher(registry, buckets, dispatcher).refresh(task);
 		verify(dispatcher).dispatch(command);
 	}
 
 	@Test
-	public void testPreloadedBucket() {
-		String taskType = "test";
+	public void testSkipped() {
 		User user = new User("tester");
 		Bucket bucket = new Bucket();
-		bucket.addRole(user.asIdentity(), Role.OWNER);
-		Task task = new Task(taskType, bucket.getId(), user.asIdentity());
-		Command command = mock(Command.class);
+		Task task = new Task("test", bucket.getId(), user.asIdentity());
+		when(registry.exists("test")).thenReturn(true);
+		when(registry.find("test")).thenReturn(manager);
 
-		when(registry.exists(taskType)).thenReturn(true);
-		when(registry.find(taskType)).thenReturn(manager);
-		when(manager.execute(task)).thenReturn(command);
+		assertSkipped(task); // missing bucket
 
-		new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task, bucket);
-
-		verify(dispatcher).dispatch(command);
-		verifyNoInteractions(buckets);
-	}
-
-	@Test
-	public void testBadBucket() {
-		String taskType = "test";
-		User user = new User("tester");
-		Bucket bucket = new Bucket();
-		bucket.addRole(user.asIdentity(), Role.OWNER);
-		Task task = new Task(taskType, bucket.getId(), user.asIdentity());
-
-		new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task);
-
-		verifyNoInteractions(dispatcher);
-	}
-
-	@Test
-	public void testBadRole() {
-		String taskType = "test";
-		User user = new User("tester");
-		Bucket bucket = new Bucket();
+		when(buckets.find(bucket.getId())).thenReturn(bucket);
 		bucket.addRole(user.asIdentity(), Role.VIEWER);
-		Task task = new Task(taskType, bucket.getId(), user.asIdentity());
+		assertSkipped(task);
 
-		when(buckets.find(bucket.getId())).thenReturn(bucket);
+		bucket.addRole(user.asIdentity(), Role.OWNER);
+		bucket.setArchived(true);
+		assertSkipped(task);
 
-		new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task);
-
-		verifyNoInteractions(dispatcher);
+		bucket.setArchived(false);
+		when(registry.exists("test")).thenReturn(false);
+		assertSkipped(task);
 	}
 
-	@Test
-	public void testBadType() {
-		String taskType = "test";
-		User user = new User("tester");
-		Bucket bucket = new Bucket();
-		bucket.addRole(user.asIdentity(), Role.OWNER);
-		Task task = new Task(taskType, bucket.getId(), user.asIdentity());
-
-		when(buckets.find(bucket.getId())).thenReturn(bucket);
-
-		new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task);
-
-		verifyNoInteractions(dispatcher);
+	private void assertSkipped(Task task) {
+		new TaskRefresher(registry, buckets, dispatcher).refresh(task);
+		verifyNoInteractions(manager, dispatcher);
 	}
 
 	@Test
@@ -123,13 +87,14 @@ public class TaskRefresherTest {
 		Command refresh = mock(Command.class);
 		OAuthTaskManager oauthManager = mock(OAuthTaskManager.class);
 
+		when(buckets.find(bucket.getId())).thenReturn(bucket);
 		when(registry.exists(taskType)).thenReturn(true);
 		when(registry.find(taskType)).thenReturn(oauthManager);
 		when(oauthManager.refreshToken(task)).thenReturn(refresh);
 		when(oauthManager.execute(task)).thenThrow(new InvalidStatusException("https://example.com", 503, ""));
 
 		assertThrows(InvalidStatusException.class, () ->
-			new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task, bucket)
+			new TaskRefresher(registry, buckets, dispatcher).refresh(task)
 		);
 		InOrder inOrder = inOrder(dispatcher, oauthManager);
 		inOrder.verify(dispatcher).dispatch(refresh);
@@ -154,63 +119,73 @@ public class TaskRefresherTest {
 		when(registry.find(taskType)).thenReturn(oauthManager);
 		when(oauthManager.execute(task)).thenThrow(invalid);
 		when(oauthManager.recoverInvalidToken(invalid)).thenReturn(recoveryCommand);
-		when(oauthManager.reload(invalid)).thenThrow(incomplete);
+		when(oauthManager.reload(invalid)).thenReturn(credentials).thenThrow(incomplete);
 
 		IncompleteCredentialsException thrown = assertThrows(IncompleteCredentialsException.class, () ->
-			new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task)
+			new TaskRefresher(registry, buckets, dispatcher).refresh(task)
 		);
 		assert thrown == incomplete;
 		verify(dispatcher).dispatch(recoveryCommand);
 	}
 
 	@Test
-	public void testConcurrentRefreshIsSkipped() throws Exception {
-		String taskType = "test";
+	public void testRetriesWithTokenReplacedByAnotherTask() {
 		User user = new User("tester");
 		Bucket bucket = new Bucket();
 		bucket.addRole(user.asIdentity(), Role.OWNER);
-		Task task = new Task(taskType, bucket.getId(), user.asIdentity());
+		Task task = new Task("test", bucket.getId(), user.asIdentity());
+		OAuthTaskManager oauthManager = mock(OAuthTaskManager.class);
+		OAuthCredentials rejected = new OAuthCredentials("test", user.asIdentity());
+		rejected.setToken(new Token("old", ""));
+		OAuthCredentials current = new OAuthCredentials("test", user.asIdentity());
+		current.setToken(new Token("new", ""));
 		Command command = mock(Command.class);
 
-		CountDownLatch firstInside = new CountDownLatch(1);
+		when(buckets.find(bucket.getId())).thenReturn(bucket);
+		when(registry.exists("test")).thenReturn(true);
+		when(registry.find("test")).thenReturn(oauthManager);
+		when(oauthManager.execute(task)).thenThrow(new InvalidTokenException(rejected)).thenReturn(command);
+		when(oauthManager.reload(any())).thenReturn(current);
+
+		new TaskRefresher(registry, buckets, dispatcher).refresh(task);
+
+		verify(dispatcher, only()).dispatch(command);
+	}
+
+	@Test
+	public void testTasksWithSharedCredentialsRefreshTokenOneAtATime() throws Exception {
+		User user = new User("tester");
+		Bucket bucket = new Bucket();
+		bucket.addRole(user.asIdentity(), Role.OWNER);
+		Task sleep = new Task("test-sleep", bucket.getId(), user.asIdentity());
+		Task steps = new Task("test-steps", bucket.getId(), user.asIdentity());
+		OAuthTaskManager oauthManager = mock(OAuthTaskManager.class);
+		CountDownLatch refreshing = new CountDownLatch(1);
 		CountDownLatch release = new CountDownLatch(1);
+		Command refresh = mock(Command.class);
 
 		when(buckets.find(bucket.getId())).thenReturn(bucket);
-		when(registry.exists(taskType)).thenReturn(true);
-		when(registry.find(taskType)).thenReturn(manager);
-		when(manager.execute(task))
-			.thenAnswer(invocation -> {
-				firstInside.countDown();
-				release.await();
-				return command;
-			})
-			.thenReturn(command);
-		when(dispatcher.dispatch(ArgumentMatchers.any(Command.class))).thenReturn(Generator.id());
+		when(registry.exists(any())).thenReturn(true);
+		when(registry.find(any())).thenReturn(oauthManager);
+		when(oauthManager.getService()).thenReturn("test");
+		when(oauthManager.refreshToken(sleep)).thenAnswer(invocation -> {
+			refreshing.countDown();
+			release.await();
+			return refresh;
+		});
 
-		TaskRefresher refresher = new TaskRefresher(registry, buckets, dispatcher, new LocalBus());
+		TaskRefresher refresher = new TaskRefresher(registry, buckets, dispatcher);
+		Thread first = Thread.ofVirtual().start(() -> refresher.refresh(sleep));
+		assertTrue(refreshing.await(2, TimeUnit.SECONDS));
+		Thread second = Thread.ofVirtual().start(() -> refresher.refresh(steps));
+		verify(oauthManager, after(100).never()).refreshToken(steps);
+		release.countDown();
+		first.join();
+		second.join();
 
-		ExecutorService pool = Executors.newFixedThreadPool(2);
-		try {
-			var first = pool.submit(() -> refresher.refresh(task));
-			assertTrue(firstInside.await(2, TimeUnit.SECONDS), "first refresh should reach manager.execute");
-			// Second refresh runs while the first is blocked; should short-circuit and return.
-			pool.submit(() -> refresher.refresh(task)).get(2, TimeUnit.SECONDS);
-			release.countDown();
-			first.get(2, TimeUnit.SECONDS);
-		} finally {
-			release.countDown();
-			pool.shutdown();
-			assertTrue(pool.awaitTermination(2, TimeUnit.SECONDS));
-		}
-
-		// Only the first refresh dispatched; the concurrent one was skipped.
-		verify(dispatcher, times(1)).dispatch(command);
-		verify(manager, times(1)).execute(task);
-
-		// After the first refresh completes, a new refresh for the same task is allowed again.
-		refresher.refresh(task);
-		verify(dispatcher, times(2)).dispatch(command);
-		verify(manager, times(2)).execute(task);
+		InOrder inOrder = inOrder(dispatcher, oauthManager);
+		inOrder.verify(dispatcher).dispatch(refresh);
+		inOrder.verify(oauthManager).refreshToken(steps);
 	}
 
 	@Test
@@ -225,30 +200,8 @@ public class TaskRefresherTest {
 		when(registry.exists(taskType)).thenReturn(true);
 		when(registry.find(taskType)).thenReturn(manager);
 
-		new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task);
+		new TaskRefresher(registry, buckets, dispatcher).refresh(task);
 		verifyNoInteractions(dispatcher);
-	}
-
-	@Test
-	public void testErrorReleasesLock() {
-		String taskType = "test";
-		User user = new User("tester");
-		Bucket bucket = new Bucket();
-		bucket.addRole(user.asIdentity(), Role.OWNER);
-		Task task = new Task(taskType, bucket.getId(), user.asIdentity());
-
-		when(buckets.find(bucket.getId())).thenReturn(bucket);
-		when(registry.exists(taskType)).thenReturn(true);
-		when(registry.find(taskType)).thenReturn(manager);
-		when(manager.execute(task))
-			.thenThrow(new NoClassDefFoundError("javax/xml/bind/DatatypeConverter"))
-			.thenReturn(null);
-
-		TaskRefresher refresher = new TaskRefresher(registry, buckets, dispatcher, new LocalBus());
-		assertThrows(NoClassDefFoundError.class, () -> refresher.refresh(task));
-		refresher.refresh(task);
-
-		verify(manager, times(2)).execute(task);
 	}
 
 	@Test
@@ -259,6 +212,7 @@ public class TaskRefresherTest {
 		bucket.addRole(user.asIdentity(), Role.OWNER);
 		Task task = new Task(taskType, bucket.getId(), user.asIdentity());
 
+		when(buckets.find(bucket.getId())).thenReturn(bucket);
 		when(registry.exists(taskType)).thenReturn(true);
 		when(registry.find(taskType)).thenReturn(manager);
 		when(manager.execute(task)).thenThrow(new AccessRefusedException("refused"));
@@ -267,10 +221,10 @@ public class TaskRefresherTest {
 		ISpan span = mock(ISpan.class);
 		when(parent.startChild("task.refresh", taskType)).thenReturn(span);
 
-		TaskRefresher refresher = new TaskRefresher(registry, buckets, dispatcher, new LocalBus());
+		TaskRefresher refresher = new TaskRefresher(registry, buckets, dispatcher);
 		try (MockedStatic<Sentry> sentry = mockStatic(Sentry.class)) {
 			sentry.when(Sentry::getSpan).thenReturn(parent);
-			assertThrows(AccessRefusedException.class, () -> refresher.refresh(task, bucket));
+			assertThrows(AccessRefusedException.class, () -> refresher.refresh(task));
 		}
 
 		verify(span).setStatus(SpanStatus.PERMISSION_DENIED);

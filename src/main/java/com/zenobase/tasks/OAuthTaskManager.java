@@ -28,6 +28,11 @@ public abstract class OAuthTaskManager extends TaskManager {
 	}
 
 	@Override
+	public String getService() {
+		return credentialsManager.getType();
+	}
+
+	@Override
 	public abstract Task newTask(String bucketId, Identity principal, ObjectNode settings);
 
 	@Override

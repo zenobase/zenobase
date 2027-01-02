@@ -26,6 +26,11 @@ abstract class MapMyFitnessTaskManagerSupport extends OAuthTaskManager {
 		super(type, credentialsManager);
 	}
 
+	@Override
+	public int maxConcurrency() {
+		return RateLimiters.MAX_CONCURRENCY;
+	}
+
 	protected UserResult getUser(OAuthCredentials credentials) {
 		var request = new OAuthRequest(Verb.GET, HOST + "/v7.0/user/self/");
 		Response response = send(request, credentials);

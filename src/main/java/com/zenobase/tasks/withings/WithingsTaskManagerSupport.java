@@ -31,6 +31,11 @@ abstract class WithingsTaskManagerSupport<T extends Task> extends OAuthTaskManag
 		this.taskClass = taskClass;
 	}
 
+	@Override
+	public int maxConcurrency() {
+		return RateLimiters.MAX_CONCURRENCY;
+	}
+
 	/** OAuth 1.0 tokens, the only ones with a secret, are exchanged for OAuth 2.0 ones. */
 	@Override
 	protected boolean needsRefresh(OAuthCredentials credentials) {

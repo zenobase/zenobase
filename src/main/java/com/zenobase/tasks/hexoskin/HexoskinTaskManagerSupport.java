@@ -35,6 +35,11 @@ abstract class HexoskinTaskManagerSupport<T extends HexoskinTaskSupport> extends
 	}
 
 	@Override
+	public int maxConcurrency() {
+		return RateLimiters.MAX_CONCURRENCY;
+	}
+
+	@Override
 	public Command execute(Task task, OAuthCredentials credentials) {
 		return execute(task.as(taskClass), credentials);
 	}
