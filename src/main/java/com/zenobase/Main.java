@@ -169,7 +169,7 @@ public class Main {
 					.allowOrigins(allowedOrigins)
 					.allowMethods(Set.of("GET", "POST", "PUT", "DELETE", "OPTIONS"))
 					.allowHeaders(Set.of("*"))
-					.exposeHeaders(Set.of("Link", "Location", "Retry-After", "X-Command-ID", "X-Credentials"))
+					.exposeHeaders(Set.of("Location", "Retry-After", "X-Command-ID"))
 					.allowCredentials(true)
 					.maxAge(Duration.ofHours(1))
 					.build()
