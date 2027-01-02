@@ -3,6 +3,7 @@ package com.zenobase.controllers;
 import static com.zenobase.testing.ResultAssert.assertThat;
 import static org.mockito.Mockito.*;
 
+import com.auth0.client.mgmt.core.ManagementApiException;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.zenobase.auth.UserStateCache.UserState;
 import com.zenobase.commands.ChangeQuotaCommand;
@@ -16,6 +17,8 @@ import com.zenobase.models.Identity;
 import com.zenobase.oauth.Authorization;
 import io.helidon.webclient.http1.Http1ClientResponse;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentMatchers;
 
 public class UserControllerHttpPostTest extends UserControllerTestSupport {
@@ -28,6 +31,20 @@ public class UserControllerHttpPostTest extends UserControllerTestSupport {
 		when(dispatcher.dispatch(any(ChangeUserEmailCommand.class))).thenReturn(commandId);
 		try (Http1ClientResponse result = call(user.getId(), new UpdateUserForm("jdoe@zenobase.com").toJson())) {
 			assertThat(result).hasStatus(204).hasHeader(COMMAND_ID, commandId).isEmpty();
+		}
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "400, 400", "409, 400", "503, 500" })
+	public void testUpdateEmailRejectedByIdentityProvider(int providerStatus, int expectedStatus) {
+		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
+		when(users.find(user.asIdentity())).thenReturn(user);
+		doThrow(new ManagementApiException("rejected", providerStatus, null))
+			.when(identityProvider)
+			.updateEmail(user, "jdoe@zenobase.com");
+		try (Http1ClientResponse result = call(user.getId(), new UpdateUserForm("jdoe@zenobase.com").toJson())) {
+			assertThat(result).hasStatus(expectedStatus);
+			verifyNoInteractions(dispatcher);
 		}
 	}
 

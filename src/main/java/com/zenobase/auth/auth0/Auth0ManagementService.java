@@ -49,14 +49,10 @@ public class Auth0ManagementService implements IdentityProvider {
 		if (externalId == null) {
 			return;
 		}
-		try {
-			client
-				.users()
-				.update(externalId, UpdateUserRequestContent.builder().email(newEmail).emailVerified(false).build());
-			logger.info("Updated Auth0 email for user {}", externalId);
-		} catch (Exception e) {
-			logger.error("Failed to update Auth0 email for user {}", externalId, e);
-		}
+		client
+			.users()
+			.update(externalId, UpdateUserRequestContent.builder().email(newEmail).emailVerified(false).build());
+		logger.info("Updated Auth0 email for user {}", externalId);
 	}
 
 	@Override
