@@ -65,14 +65,15 @@ public class Auth0ManagementServiceTest {
 		}
 
 		@Test
-		public void swallowsExceptions() {
+		public void propagatesExceptions() {
 			when(client.users()).thenReturn(usersClient);
 			when(usersClient.update(anyString(), any(UpdateUserRequestContent.class))).thenThrow(
 				new RuntimeException("Auth0 down")
 			);
 
-			// Should not propagate — the local email change already succeeded.
-			service.updateEmail(user("alice", "auth0|123"), "new@example.com");
+			assertThatThrownBy(() -> service.updateEmail(user("alice", "auth0|123"), "new@example.com")).hasMessage(
+				"Auth0 down"
+			);
 		}
 	}
 

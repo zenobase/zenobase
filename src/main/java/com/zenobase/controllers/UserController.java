@@ -1,5 +1,6 @@
 package com.zenobase.controllers;
 
+import com.auth0.client.mgmt.core.ManagementApiException;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.zenobase.auth.IdentityProvider;
 import com.zenobase.commands.ChangeQuotaCommand;
@@ -20,8 +21,12 @@ import io.helidon.webserver.http.ServerResponse;
 import jakarta.inject.Inject;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class UserController extends ControllerSupport {
+
+	private static final Logger logger = LoggerFactory.getLogger(UserController.class);
 
 	private final UserRepository users;
 	private final CommandDispatcher dispatcher;
@@ -90,6 +95,8 @@ public class UserController extends ControllerSupport {
 		requireNotSuspended(auth);
 		String userName = Objects.requireNonNull(user.getName());
 		String userEmail = Objects.requireNonNull(user.getEmail());
+		// Goes first: if only the local email changed, the next sync from the identity provider would revert it.
+		updateIdentityProviderEmail(user, email);
 		String commandId = dispatcher.dispatch(
 			new ChangeUserEmailCommand(
 				auth.getPrincipal(),
@@ -100,9 +107,20 @@ public class UserController extends ControllerSupport {
 				false
 			)
 		);
-		identityProvider.updateEmail(user, email);
 		setHeader(res, COMMAND_ID, commandId);
 		sendNoContent(res);
+	}
+
+	private void updateIdentityProviderEmail(User user, String email) {
+		try {
+			identityProvider.updateEmail(user, email);
+		} catch (RuntimeException e) {
+			if (e instanceof ManagementApiException api && (api.statusCode() == 400 || api.statusCode() == 409)) {
+				throw ResponseStatusException.badRequest("email address rejected");
+			}
+			logger.error("Email update failed for user {}", user.getId(), e);
+			throw ResponseStatusException.internalServerError("failed to update email");
+		}
 	}
 
 	private void updateSuspension(ServerRequest req, ServerResponse res, User user, boolean suspended) {
