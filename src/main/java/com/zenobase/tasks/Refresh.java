@@ -96,7 +96,8 @@ public class Refresh {
 		return outcome != null ? outcome.finished() : null;
 	}
 
-	public @Nullable Failure getFailure() {
+	@Nullable
+	Failure getFailure() {
 		Outcome outcome = getOutcome();
 		return outcome != null ? outcome.failure() : null;
 	}

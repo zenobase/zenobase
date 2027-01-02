@@ -11,7 +11,6 @@ import io.sentry.SpanStatus;
 import io.sentry.TransactionContext;
 import io.sentry.TransactionOptions;
 import java.util.List;
-import org.jspecify.annotations.Nullable;
 
 public class TracingFilter implements Filter {
 
@@ -26,8 +25,7 @@ public class TracingFilter implements Filter {
 		}
 		// Start the transaction with a placeholder name — matchingPattern() isn't populated
 		// until after chain.proceed() returns (Helidon sets it just before dispatching to
-		// the route handler). The transaction needs to exist now so child spans (e.g.
-		// task.refresh) can attach via bindToScope; we update the name once routing has
+		// the route handler). The transaction needs to exist now so child spans can attach via bindToScope; we update the name once routing has
 		// matched.
 		TransactionContext ctx = continueTrace(req, method);
 		TransactionOptions options = new TransactionOptions();
@@ -36,7 +34,7 @@ public class TracingFilter implements Filter {
 		try {
 			chain.proceed();
 			txn.setName(transactionName(req, method));
-			txn.setStatus(spanStatus(res.status().code()));
+			txn.setStatus(SpanStatus.fromHttpStatusCode(res.status().code()));
 		} catch (RuntimeException e) {
 			txn.setName(transactionName(req, method));
 			txn.setStatus(SpanStatus.INTERNAL_ERROR);
@@ -45,11 +43,6 @@ public class TracingFilter implements Filter {
 		} finally {
 			txn.finish();
 		}
-	}
-
-	/** Sentry has no mapping for 424, which would leave the status empty. */
-	static @Nullable SpanStatus spanStatus(int code) {
-		return code == 424 ? SpanStatus.FAILED_PRECONDITION : SpanStatus.fromHttpStatusCode(code);
 	}
 
 	private static String transactionName(RoutingRequest req, String method) {
