@@ -127,6 +127,7 @@ public class Refresh {
 		ObjectNode node = Nodes.newObject()
 			.put("@id", id)
 			.put("task", taskId)
+			.put("type", taskType)
 			.put("priority", toJson(priority))
 			.put("state", toJson(getState(outcome)))
 			.put("created", created.toString());

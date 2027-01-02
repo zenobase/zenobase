@@ -56,6 +56,7 @@ public class TaskQueueTest {
 			Nodes.newObject()
 				.put("@id", refresh.getId())
 				.put("task", task.getId())
+				.put("type", "test")
 				.put("priority", "background")
 				.put("state", "succeeded")
 		);
@@ -112,7 +113,7 @@ public class TaskQueueTest {
 
 		ObjectNode node = withoutTimes(refresh);
 		assertThat(node.path("state").textValue()).isEqualTo("failed");
-		node.remove(List.of("@id", "task", "priority", "state"));
+		node.remove(List.of("@id", "task", "type", "priority", "state"));
 		assertThat(node).isEqualTo(expected);
 
 		// The failure gave back its permit, and the task can be tried again.
