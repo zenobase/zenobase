@@ -3,6 +3,7 @@ package com.zenobase.auth.auth0;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
+import com.zenobase.auth.IdentityProvider;
 import com.zenobase.auth.auth0.Auth0TokenValidator.Auth0Claims;
 import com.zenobase.commands.ChangeExternalIdCommand;
 import com.zenobase.commands.ChangeUserEmailCommand;
@@ -19,7 +20,8 @@ public class Auth0UserSynchronizerTest {
 
 	private final UserRepository users = mock(UserRepository.class);
 	private final CommandDispatcher dispatcher = mock(CommandDispatcher.class);
-	private final Auth0UserSynchronizer synchronizer = new Auth0UserSynchronizer(users, dispatcher);
+	private final IdentityProvider identityProvider = mock(IdentityProvider.class);
+	private final Auth0UserSynchronizer synchronizer = new Auth0UserSynchronizer(users, dispatcher, identityProvider);
 
 	private static Auth0Claims claims(String username, String email, boolean emailVerified, String sub) {
 		return new Auth0Claims(sub, username, email, emailVerified, null, null);
@@ -30,6 +32,7 @@ public class Auth0UserSynchronizerTest {
 		Auth0Claims claims = claims("testuser", "user@example.com", true, "auth0|123");
 		when(users.find("testuser")).thenReturn(null);
 		when(users.isEmpty()).thenReturn(false);
+		when(identityProvider.exists("auth0|123")).thenReturn(true);
 
 		Identity identity = synchronizer.sync(claims);
 
@@ -50,12 +53,21 @@ public class Auth0UserSynchronizerTest {
 		Auth0Claims claims = claims("testuser", "user@example.com", true, "auth0|123");
 		when(users.find("testuser")).thenReturn(null);
 		when(users.isEmpty()).thenReturn(true);
+		when(identityProvider.exists("auth0|123")).thenReturn(true);
 
 		synchronizer.sync(claims);
 
 		ArgumentCaptor<CreateUserCommand> captor = ArgumentCaptor.forClass(CreateUserCommand.class);
 		verify(dispatcher).dispatch(captor.capture());
 		assertThat(captor.getValue().getUser().isSuperuser()).isTrue();
+	}
+
+	@Test
+	public void testDoesNotRecreateClosedAccount() {
+		when(identityProvider.exists("auth0|123")).thenReturn(false);
+
+		assertThat(synchronizer.sync(claims("testuser", "user@example.com", true, "auth0|123"))).isNull();
+		verifyNoInteractions(dispatcher);
 	}
 
 	@Test

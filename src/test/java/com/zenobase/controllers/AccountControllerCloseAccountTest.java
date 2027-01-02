@@ -25,6 +25,17 @@ public class AccountControllerCloseAccountTest extends AccountControllerTestSupp
 	}
 
 	@Test
+	public void testCloseAccountFailsWhenIdentityProviderDoes() {
+		when(auth.current(any())).thenReturn(new Authorization(user.asIdentity()));
+		when(users.find(user.getName())).thenReturn(user);
+		doThrow(new RuntimeException("Auth0 down")).when(identityProvider).deleteUser(user);
+		try (Http1ClientResponse result = call(user.getName())) {
+			assertThat(result).hasStatus(500);
+			verifyNoInteractions(dispatcher);
+		}
+	}
+
+	@Test
 	public void testCloseAccountNotSignedIn() {
 		when(users.find(user.getName())).thenReturn(user);
 		try (Http1ClientResponse result = call(user.getName())) {

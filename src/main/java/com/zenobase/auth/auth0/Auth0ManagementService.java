@@ -1,6 +1,7 @@
 package com.zenobase.auth.auth0;
 
 import com.auth0.client.mgmt.ManagementApi;
+import com.auth0.client.mgmt.core.ManagementApiException;
 import com.auth0.client.mgmt.types.*;
 import com.google.common.annotations.VisibleForTesting;
 import com.zenobase.auth.IdentityProvider;
@@ -71,8 +72,23 @@ public class Auth0ManagementService implements IdentityProvider {
 		try {
 			client.users().delete(externalId);
 			logger.info("Deleted Auth0 user {}", externalId);
-		} catch (Exception e) {
-			logger.error("Failed to delete Auth0 user {}", externalId, e);
+		} catch (ManagementApiException e) {
+			if (e.statusCode() != 404) {
+				throw e;
+			}
+		}
+	}
+
+	@Override
+	public boolean exists(String externalId) {
+		try {
+			client.users().get(externalId);
+			return true;
+		} catch (ManagementApiException e) {
+			if (e.statusCode() == 404) {
+				return false;
+			}
+			throw e;
 		}
 	}
 
@@ -80,26 +96,20 @@ public class Auth0ManagementService implements IdentityProvider {
 		if (username == null) {
 			return null;
 		}
-		try {
-			var params = ListUsersRequestParameters.builder()
-				.q("username:\"" + username + "\"")
-				.searchEngine(SearchEngineVersionsEnum.V3)
-				.perPage(2)
-				.build();
-			var iter = client.users().list(params).iterator();
-			if (!iter.hasNext()) {
-				return null;
-			}
-			var first = iter.next();
-			if (iter.hasNext()) {
-				logger.error("Multiple Auth0 users found for username {}; not deleting", username);
-				return null;
-			}
-			return first.getUserId().orElse(null);
-		} catch (Exception e) {
-			logger.error("Failed to look up Auth0 user by username {}", username, e);
+		var params = ListUsersRequestParameters.builder()
+			.q("username:\"" + username + "\"")
+			.searchEngine(SearchEngineVersionsEnum.V3)
+			.perPage(2)
+			.build();
+		var iter = client.users().list(params).iterator();
+		if (!iter.hasNext()) {
 			return null;
 		}
+		var first = iter.next();
+		if (iter.hasNext()) {
+			throw new IllegalStateException("Multiple Auth0 users found for username " + username);
+		}
+		return first.getUserId().orElse(null);
 	}
 
 	@Override
