@@ -2,6 +2,7 @@ package com.zenobase.auth.auth0;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import com.zenobase.auth.IdentityProvider;
 import com.zenobase.auth.auth0.Auth0TokenValidator.Auth0Claims;
 import com.zenobase.commands.ChangeExternalIdCommand;
 import com.zenobase.commands.ChangeUserEmailCommand;
@@ -27,15 +28,21 @@ public class Auth0UserSynchronizer {
 
 	private final UserRepository users;
 	private final CommandDispatcher dispatcher;
+	private final IdentityProvider identityProvider;
 	private final Cache<String, Boolean> synced = CacheBuilder.newBuilder()
 		.maximumSize(CACHE_MAX_SIZE)
 		.expireAfterWrite(CACHE_TTL)
 		.build();
 
 	@Inject
-	public Auth0UserSynchronizer(UserRepository users, CommandDispatcher dispatcher) {
+	public Auth0UserSynchronizer(
+		UserRepository users,
+		CommandDispatcher dispatcher,
+		IdentityProvider identityProvider
+	) {
 		this.users = users;
 		this.dispatcher = dispatcher;
+		this.identityProvider = identityProvider;
 	}
 
 	public @Nullable Identity sync(Auth0Claims claims) {
@@ -47,6 +54,11 @@ public class Auth0UserSynchronizer {
 		try {
 			User user = users.find(username);
 			if (user == null) {
+				// Tokens stay valid after an account is closed; don't let one bring the account back.
+				if (!identityProvider.exists(claims.externalId())) {
+					logger.warn("Rejecting token of deleted Auth0 user {}", claims.externalId());
+					return null;
+				}
 				user = createUser(username, claims);
 			} else if (!isExternalIdBindingValid(user, claims)) {
 				logger.warn(

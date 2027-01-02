@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.auth0.client.mgmt.ClientsClient;
 import com.auth0.client.mgmt.ManagementApi;
 import com.auth0.client.mgmt.UsersClient;
+import com.auth0.client.mgmt.core.ManagementApiException;
 import com.auth0.client.mgmt.core.SyncPagingIterable;
 import com.auth0.client.mgmt.types.AuthenticationMethodTypeEnum;
 import com.auth0.client.mgmt.types.Client;
@@ -117,17 +118,50 @@ public class Auth0ManagementServiceTest {
 			UserResponseSchema b = UserResponseSchema.builder().userId("auth0|b").build();
 			when(usersClient.list(any(ListUsersRequestParameters.class))).thenReturn(page(List.of(a, b)));
 
-			service.deleteUser(user("alice", null));
+			assertThatThrownBy(() -> service.deleteUser(user("alice", null))).isInstanceOf(IllegalStateException.class);
 
 			verify(usersClient, never()).delete(anyString());
 		}
 
 		@Test
-		public void swallowsExceptions() {
+		public void ignoresAlreadyDeletedUser() {
 			when(client.users()).thenReturn(usersClient);
-			doThrow(new RuntimeException("Auth0 down")).when(usersClient).delete(anyString());
+			doThrow(new ManagementApiException("not found", 404, null))
+				.when(usersClient)
+				.delete(anyString());
 
 			service.deleteUser(user("alice", "auth0|123"));
+		}
+
+		@Test
+		public void propagatesExceptions() {
+			when(client.users()).thenReturn(usersClient);
+			doThrow(new ManagementApiException("Auth0 down", 503, null))
+				.when(usersClient)
+				.delete(anyString());
+
+			assertThatThrownBy(() -> service.deleteUser(user("alice", "auth0|123"))).hasMessageContaining("Auth0 down");
+		}
+	}
+
+	@Nested
+	class Exists {
+
+		@Test
+		public void returnsWhetherUserIsFound() {
+			when(client.users()).thenReturn(usersClient);
+			when(usersClient.get("auth0|gone")).thenThrow(new ManagementApiException("not found", 404, null));
+
+			assertThat(service.exists("auth0|123")).isTrue();
+			assertThat(service.exists("auth0|gone")).isFalse();
+		}
+
+		@Test
+		public void propagatesOtherErrors() {
+			when(client.users()).thenReturn(usersClient);
+			when(usersClient.get("auth0|123")).thenThrow(new ManagementApiException("Auth0 down", 503, null));
+
+			assertThatThrownBy(() -> service.exists("auth0|123")).hasMessageContaining("Auth0 down");
 		}
 	}
 

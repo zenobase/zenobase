@@ -70,8 +70,14 @@ public class AccountController extends ControllerSupport {
 			requireNotSuspended(auth);
 		}
 		Command command = buildCloseAccountCommand(auth.getPrincipal(), user);
+		// Goes first: if it fails, nothing has changed yet, and if the local part fails, closing again completes it.
+		try {
+			identityProvider.deleteUser(user);
+		} catch (RuntimeException e) {
+			logger.error("Identity provider couldn't delete user {}", user.getId(), e);
+			throw ResponseStatusException.internalServerError("failed to close account");
+		}
 		String commandId = dispatcher.dispatch(command);
-		identityProvider.deleteUser(user);
 		setHeader(res, COMMAND_ID, commandId);
 		sendNoContent(res);
 	}

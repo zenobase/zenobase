@@ -16,6 +16,11 @@ public class LocalIdentityProvider implements IdentityProvider {
 	public void deleteUser(User user) {}
 
 	@Override
+	public boolean exists(String externalId) {
+		return true;
+	}
+
+	@Override
 	public List<Passkey> listPasskeys(User user) {
 		return List.of();
 	}
