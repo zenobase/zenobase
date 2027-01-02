@@ -6,16 +6,13 @@ import com.google.common.util.concurrent.RateLimiter;
 import com.zenobase.commands.Command;
 import com.zenobase.commands.CompoundCommand;
 import com.zenobase.commands.CreateEventsCommand;
-import com.zenobase.commands.UpdateCredentialsCommand;
 import com.zenobase.commands.UpdateTaskCommand;
-import com.zenobase.tasks.Credentials;
 import com.zenobase.tasks.InvalidStatusException;
 import com.zenobase.tasks.InvalidTokenException;
 import com.zenobase.tasks.OAuthCredentials;
 import com.zenobase.tasks.OAuthTaskManager;
 import com.zenobase.tasks.RateLimiters;
 import com.zenobase.tasks.Task;
-import java.util.Objects;
 import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
 import org.jspecify.annotations.Nullable;
@@ -34,16 +31,19 @@ abstract class WithingsTaskManagerSupport<T extends Task> extends OAuthTaskManag
 		this.taskClass = taskClass;
 	}
 
+	/** OAuth 1.0 tokens, the only ones with a secret, are exchanged for OAuth 2.0 ones. */
 	@Override
-	public Command execute(Task task, OAuthCredentials credentials) {
-		Token token = Objects.requireNonNull(credentials.getToken());
-		if (credentials.isExpired() || !Strings.isNullOrEmpty(token.getSecret())) {
-			reauthorize(credentials); // oauth1 token
-		}
-		return safeExecute(task.as(taskClass), credentials, token);
+	protected boolean needsRefresh(OAuthCredentials credentials) {
+		Token token = credentials.getToken();
+		return super.needsRefresh(credentials) || (token != null && !Strings.isNullOrEmpty(token.getSecret()));
 	}
 
-	abstract Command safeExecute(T task, OAuthCredentials credentials, Token token);
+	@Override
+	public Command execute(Task task, OAuthCredentials credentials) {
+		return safeExecute(task.as(taskClass), credentials);
+	}
+
+	abstract Command safeExecute(T task, OAuthCredentials credentials);
 
 	@Override
 	protected Response send(OAuthRequest request, OAuthCredentials credentials) {
@@ -66,7 +66,7 @@ abstract class WithingsTaskManagerSupport<T extends Task> extends OAuthTaskManag
 		return MoreObjects.firstNonNull(result.getMarker(), task.getMarker());
 	}
 
-	protected Command createCommand(T task, OAuthCredentials credentials, Token expiredToken, WithingsResult result) {
+	protected Command createCommand(T task, WithingsResult result) {
 		var command = new CompoundCommand(
 			task.getPrincipal(),
 			"ran " + getType() + " task",
@@ -80,14 +80,6 @@ abstract class WithingsTaskManagerSupport<T extends Task> extends OAuthTaskManag
 				.set(Task.UNDO, task.getUndoId(), command.getId())
 				.build()
 		);
-		if (!Objects.equals(credentials.getToken(), expiredToken)) {
-			command.add(
-				UpdateCredentialsCommand.builder(credentials)
-					.with(Credentials.CREDENTIALS)
-					.set(OAuthCredentials.TOKEN, expiredToken, credentials.getToken())
-					.build()
-			);
-		}
 		if (!result.getEvents().isEmpty()) {
 			command.add(new CreateEventsCommand(task.getPrincipal(), task.getBucketId(), result.getEvents()));
 		}

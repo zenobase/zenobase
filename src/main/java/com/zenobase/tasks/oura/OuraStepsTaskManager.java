@@ -15,7 +15,6 @@ import org.joda.time.DateTime;
 import org.joda.time.DateTimeZone;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 public class OuraStepsTaskManager extends OuraTaskManagerSupport {
@@ -39,10 +38,6 @@ public class OuraStepsTaskManager extends OuraTaskManagerSupport {
 	}
 
 	private Command execute(OuraStepsTask task, OAuthCredentials credentials) {
-		Token token = Objects.requireNonNull(credentials.getToken());
-		if (credentials.isExpired()) {
-			reauthorize(credentials);
-		}
 		DateTime begin = Objects.requireNonNull(task.getBegin());
 		DateTime end = DateTime.now(begin.getZone()).plusDays(1);
 		List<Event> events = new ArrayList<>();
@@ -54,6 +49,6 @@ public class OuraStepsTaskManager extends OuraTaskManagerSupport {
 		events.addAll(
 			new OuraStepsResult(parseObject(response), task.getPrincipal(), tag, task.getTimezone()).getEvents()
 		);
-		return createCommand(task, credentials, events, token);
+		return createCommand(task, events);
 	}
 }

@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
+import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 
 public class TaskRefresherTest {
@@ -110,6 +111,29 @@ public class TaskRefresherTest {
 		new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task);
 
 		verifyNoInteractions(dispatcher);
+	}
+
+	@Test
+	public void testRefreshedTokenIsSavedEvenIfTaskFails() {
+		String taskType = "test";
+		User user = new User("tester");
+		Bucket bucket = new Bucket();
+		bucket.addRole(user.asIdentity(), Role.OWNER);
+		Task task = new Task(taskType, bucket.getId(), user.asIdentity());
+		Command refresh = mock(Command.class);
+		OAuthTaskManager oauthManager = mock(OAuthTaskManager.class);
+
+		when(registry.exists(taskType)).thenReturn(true);
+		when(registry.find(taskType)).thenReturn(oauthManager);
+		when(oauthManager.refreshToken(task)).thenReturn(refresh);
+		when(oauthManager.execute(task)).thenThrow(new InvalidStatusException("https://example.com", 503, ""));
+
+		assertThrows(InvalidStatusException.class, () ->
+			new TaskRefresher(registry, buckets, dispatcher, new LocalBus()).refresh(task, bucket)
+		);
+		InOrder inOrder = inOrder(dispatcher, oauthManager);
+		inOrder.verify(dispatcher).dispatch(refresh);
+		inOrder.verify(oauthManager).execute(task);
 	}
 
 	@Test

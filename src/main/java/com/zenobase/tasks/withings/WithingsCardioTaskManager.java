@@ -11,7 +11,6 @@ import org.joda.time.LocalDateTime;
 import org.jspecify.annotations.Nullable;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 public class WithingsCardioTaskManager extends WithingsTaskManagerSupport<WithingsCardioTask> {
@@ -41,7 +40,7 @@ public class WithingsCardioTaskManager extends WithingsTaskManagerSupport<Within
 	}
 
 	@Override
-	Command safeExecute(WithingsCardioTask task, OAuthCredentials credentials, Token token) {
+	Command safeExecute(WithingsCardioTask task, OAuthCredentials credentials) {
 		OAuthRequest request = createRequest(task);
 		Response response = send(request, credentials);
 		var result = new WithingsCardioResult(
@@ -51,7 +50,7 @@ public class WithingsCardioTaskManager extends WithingsTaskManagerSupport<Within
 			task.getTimezone()
 		);
 		checkStatus(result, request, credentials);
-		return createCommand(task, credentials, token, result);
+		return createCommand(task, result);
 	}
 
 	private OAuthRequest createRequest(WithingsCardioTask task) {

@@ -4,7 +4,6 @@ import com.google.common.collect.*;
 import com.google.common.net.UrlEscapers;
 import com.zenobase.commands.*;
 import com.zenobase.models.Event;
-import com.zenobase.tasks.Credentials;
 import com.zenobase.tasks.OAuthCredentials;
 import com.zenobase.tasks.OAuthTaskManager;
 import com.zenobase.tasks.Task;
@@ -17,7 +16,6 @@ import org.joda.time.DateTimeZone;
 import org.jspecify.annotations.Nullable;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 abstract class GoogleFitTaskManagerSupport<T extends GoogleFitTaskSupport> extends OAuthTaskManager {
@@ -35,19 +33,14 @@ abstract class GoogleFitTaskManagerSupport<T extends GoogleFitTaskSupport> exten
 
 	@Override
 	public Command execute(Task task, OAuthCredentials credentials) {
-		Token token = Objects.requireNonNull(credentials.getToken());
-		if (credentials.isExpired()) {
-			reauthorize(credentials);
-		}
-
 		ImmutableMap<String, DataStream> streams = getDataStreams(credentials);
 
-		return execute(task.as(taskClass), streams, credentials, token);
+		return execute(task.as(taskClass), streams, credentials);
 	}
 
-	protected Command execute(T task, Map<String, DataStream> streams, OAuthCredentials credentials, Token token) {
+	protected Command execute(T task, Map<String, DataStream> streams, OAuthCredentials credentials) {
 		List<Event> events = createEvents(task, credentials, streams);
-		return createCommand(task, credentials, events, token);
+		return createCommand(task, events);
 	}
 
 	protected List<Event> createEvents(T task, OAuthCredentials credentials, Map<String, DataStream> streams) {
@@ -125,7 +118,7 @@ abstract class GoogleFitTaskManagerSupport<T extends GoogleFitTaskSupport> exten
 		});
 	}
 
-	protected Command createCommand(Task task, OAuthCredentials credentials, List<Event> events, Token expiredToken) {
+	protected Command createCommand(Task task, List<Event> events) {
 		var command = new CompoundCommand(
 			task.getPrincipal(),
 			"ran " + getType() + " task",
@@ -139,14 +132,6 @@ abstract class GoogleFitTaskManagerSupport<T extends GoogleFitTaskSupport> exten
 				.set(Task.UNDO, task.getUndoId(), command.getId())
 				.build()
 		);
-		if (!Objects.equals(credentials.getToken(), expiredToken)) {
-			command.add(
-				UpdateCredentialsCommand.builder(credentials)
-					.with(Credentials.CREDENTIALS)
-					.set(OAuthCredentials.TOKEN, expiredToken, credentials.getToken())
-					.build()
-			);
-		}
 		if (!events.isEmpty()) {
 			command.add(new CreateEventsCommand(task.getPrincipal(), task.getBucketId(), events));
 		}

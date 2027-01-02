@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,21 +12,17 @@ import com.zenobase.commands.CompoundCommand;
 import com.zenobase.commands.CreateEventsCommand;
 import com.zenobase.commands.UpdateCredentialsCommand;
 import com.zenobase.commands.UpdateTaskCommand;
-import com.zenobase.common.Generator;
 import com.zenobase.models.Event;
-import com.zenobase.models.Identity;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import org.joda.time.DateTime;
 import org.joda.time.DateTimeUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.mockito.ArgumentCaptor;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 
 /**
  * Support for testing {@code *TaskManager} classes end-to-end without real credentials or network access.
@@ -70,21 +65,6 @@ public abstract class TaskManagerTestSupport extends ResultTestSupport {
 		when(credentialsManager.send(any(OAuthRequest.class), eq(credentials))).thenReturn(first, rest);
 	}
 
-	/** Marks the credentials expired; reauthorizing them swaps in a new token, as a real refresh would. */
-	protected void expireToken(OAuthCredentialsManager credentialsManager, OAuthCredentials credentials) {
-		var token = new AtomicReference<>(new Token("old", "secret"));
-		when(credentials.isExpired()).thenReturn(true);
-		when(credentials.getToken()).thenAnswer(invocation -> token.get());
-		when(credentials.getPrincipal()).thenReturn(new Identity());
-		when(credentials.getId()).thenReturn(Generator.id());
-		doAnswer(invocation -> {
-			token.set(new Token("new", "secret"));
-			return null;
-		})
-			.when(credentialsManager)
-			.reauthorize(credentials);
-	}
-
 	protected List<OAuthRequest> sentRequests(OAuthCredentialsManager credentialsManager) {
 		ArgumentCaptor<OAuthRequest> captor = ArgumentCaptor.forClass(OAuthRequest.class);
 		verify(credentialsManager, atLeastOnce()).send(captor.capture(), any(OAuthCredentials.class));
@@ -106,8 +86,8 @@ public abstract class TaskManagerTestSupport extends ResultTestSupport {
 	}
 
 	/**
-	 * Applies the task-state changes in a command to produce the resulting task. Fails on a credentials update, which
-	 * only a refreshed token should produce (see {@link #expireToken}).
+	 * Applies the task-state changes in a command to produce the resulting task. Fails on a credentials update: refreshed
+	 * tokens are saved separately (see {@link OAuthTaskManager#refreshToken}), so that undoing a run keeps them.
 	 */
 	protected Task apply(Command command, Task task) {
 		assertThat(commands(command, UpdateCredentialsCommand.class)).as("credentials updates").isEmpty();

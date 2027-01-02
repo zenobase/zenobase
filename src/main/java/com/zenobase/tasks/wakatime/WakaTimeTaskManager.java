@@ -7,11 +7,9 @@ import com.google.common.util.concurrent.RateLimiter;
 import com.zenobase.commands.Command;
 import com.zenobase.commands.CompoundCommand;
 import com.zenobase.commands.CreateEventsCommand;
-import com.zenobase.commands.UpdateCredentialsCommand;
 import com.zenobase.commands.UpdateTaskCommand;
 import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
-import com.zenobase.tasks.Credentials;
 import com.zenobase.tasks.InvalidStatusException;
 import com.zenobase.tasks.OAuthCredentials;
 import com.zenobase.tasks.OAuthTaskManager;
@@ -27,7 +25,6 @@ import org.joda.time.LocalDate;
 import org.jspecify.annotations.Nullable;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 public class WakaTimeTaskManager extends OAuthTaskManager {
@@ -53,10 +50,6 @@ public class WakaTimeTaskManager extends OAuthTaskManager {
 	}
 
 	private Command execute(WakaTimeTask task, OAuthCredentials credentials) {
-		Token token = credentials.getToken();
-		if (credentials.isExpired()) {
-			reauthorize(credentials);
-		}
 		DateTime begin = Objects.requireNonNull(task.getBegin());
 		LocalDate today = LocalDate.now(DateTimeZone.UTC).plusDays(1);
 		List<Event> events = new ArrayList<>();
@@ -81,7 +74,7 @@ public class WakaTimeTaskManager extends OAuthTaskManager {
 				}
 			}
 		}
-		return createCommand(task, credentials, events, Objects.requireNonNull(token));
+		return createCommand(task, events);
 	}
 
 	@Override
@@ -89,7 +82,7 @@ public class WakaTimeTaskManager extends OAuthTaskManager {
 		return response.isSuccessful() || response.getCode() == 400; // 400 = no data available
 	}
 
-	protected Command createCommand(Task task, OAuthCredentials credentials, List<Event> events, Token expiredToken) {
+	protected Command createCommand(Task task, List<Event> events) {
 		var command = new CompoundCommand(
 			task.getPrincipal(),
 			"ran " + getType() + " task",
@@ -103,14 +96,6 @@ public class WakaTimeTaskManager extends OAuthTaskManager {
 				.set(Task.UNDO, task.getUndoId(), command.getId())
 				.build()
 		);
-		if (!Objects.equals(credentials.getToken(), expiredToken)) {
-			command.add(
-				UpdateCredentialsCommand.builder(credentials)
-					.with(Credentials.CREDENTIALS)
-					.set(OAuthCredentials.TOKEN, expiredToken, credentials.getToken())
-					.build()
-			);
-		}
 		if (!events.isEmpty()) {
 			command.add(new CreateEventsCommand(task.getPrincipal(), task.getBucketId(), events));
 		}

@@ -10,11 +10,9 @@ import com.zenobase.tasks.Task;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import org.joda.time.DateTime;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 public class MapMyFitnessSleepTaskManager extends MapMyFitnessTaskManagerSupport {
@@ -37,10 +35,6 @@ public class MapMyFitnessSleepTaskManager extends MapMyFitnessTaskManagerSupport
 	}
 
 	private Command execute(MapMyFitnessSleepTask task, OAuthCredentials credentials) {
-		Token token = credentials.getToken();
-		if (credentials.isExpired()) {
-			reauthorize(credentials);
-		}
 		UserResult user = getUser(credentials);
 		String path = "/api/0.2/sleep/";
 		List<Event> events = new ArrayList<>();
@@ -57,6 +51,6 @@ public class MapMyFitnessSleepTaskManager extends MapMyFitnessTaskManagerSupport
 			events.addAll(result.getEvents());
 			path = result.getNext();
 		}
-		return createCommand(task, credentials, events, Objects.requireNonNull(token));
+		return createCommand(task, events);
 	}
 }

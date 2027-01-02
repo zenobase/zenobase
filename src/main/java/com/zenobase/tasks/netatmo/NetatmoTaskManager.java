@@ -6,7 +6,6 @@ import com.google.common.util.concurrent.RateLimiter;
 import com.zenobase.commands.*;
 import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
-import com.zenobase.tasks.Credentials;
 import com.zenobase.tasks.ExternalServiceErrors;
 import com.zenobase.tasks.OAuthCredentials;
 import com.zenobase.tasks.OAuthTaskManager;
@@ -26,7 +25,6 @@ import org.joda.time.DateTimeZone;
 import org.jspecify.annotations.Nullable;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,10 +58,6 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 	}
 
 	private Command execute(NetatmoTask task, OAuthCredentials credentials) {
-		Token token = credentials.getToken();
-		if (credentials.isExpired()) {
-			reauthorize(credentials);
-		}
 		String to = Objects.requireNonNull(formatMarker(endOfRange(task.isHourly())));
 		List<Progress> progress = new ArrayList<>();
 		for (Device device : getDevices(credentials, task.includeModules())) {
@@ -76,7 +70,7 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 			.flatMap(p -> p.events().stream())
 			.filter(event -> Objects.requireNonNull(event.getValue(Event.TIMESTAMP)).isBefore(next))
 			.toList();
-		return createCommand(task, credentials, events, next, Objects.requireNonNull(token));
+		return createCommand(task, events, next);
 	}
 
 	/** The events fetched for one device, and whether they reach all the way to the end of the time range. */
@@ -206,13 +200,7 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 		}
 	}
 
-	private Command createCommand(
-		NetatmoTask task,
-		OAuthCredentials credentials,
-		List<Event> events,
-		@Nullable DateTime next,
-		Token expiredToken
-	) {
+	private Command createCommand(NetatmoTask task, List<Event> events, @Nullable DateTime next) {
 		var command = new CompoundCommand(task.getPrincipal(), "ran netatmo task", "reverted netatmo task");
 		command.add(
 			UpdateTaskCommand.builder(task)
@@ -222,14 +210,6 @@ public class NetatmoTaskManager extends OAuthTaskManager {
 				.set(Task.UNDO, task.getUndoId(), command.getId())
 				.build()
 		);
-		if (!Objects.equals(credentials.getToken(), expiredToken)) {
-			command.add(
-				UpdateCredentialsCommand.builder(credentials)
-					.with(Credentials.CREDENTIALS)
-					.set(OAuthCredentials.TOKEN, expiredToken, credentials.getToken())
-					.build()
-			);
-		}
 		if (!events.isEmpty()) {
 			command.add(new CreateEventsCommand(task.getPrincipal(), task.getBucketId(), events));
 		}

@@ -97,6 +97,12 @@ public class TaskRefresher {
 		TaskManager manager = registry.find(task.getType());
 		Command command;
 		try {
+			if (manager instanceof OAuthTaskManager oauth) {
+				Command refresh = oauth.refreshToken(task);
+				if (refresh != null) {
+					dispatcher.dispatch(refresh);
+				}
+			}
 			command = manager.execute(task);
 		} catch (InvalidTokenException e) {
 			if (manager instanceof OAuthTaskManager oauth) {

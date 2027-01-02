@@ -4,18 +4,19 @@ import static com.zenobase.tasks.OAuth2CredentialsManagerTestSupport.apply;
 import static com.zenobase.tasks.RecordingTransport.response;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.zenobase.commands.Command;
 import com.zenobase.models.Identity;
+import com.zenobase.oauth.ExpiringToken;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.zip.GZIPOutputStream;
+import org.joda.time.DateTime;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.scribe.model.OAuthRequest;
@@ -57,6 +58,38 @@ public class OAuthTaskManagerTest {
 		when(credentialsManager.find(principal)).thenReturn(credentials);
 
 		assertThatThrownBy(() -> manager.execute(task)).isInstanceOf(IncompleteCredentialsException.class);
+	}
+
+	@Test
+	public void refreshTokenReturnsCommandSavingNewToken() {
+		var credentials = new OAuthCredentials("test", principal);
+		credentials.setToken(new ExpiringToken("old", "", DateTime.now().minusHours(1), "refresh-old"));
+		var stored = new OAuthCredentials(credentials.toJson().deepCopy());
+		var refreshed = new ExpiringToken("new", "", DateTime.now().plusHours(1), "refresh-new");
+		when(credentialsManager.find(principal)).thenReturn(credentials);
+		doAnswer(invocation -> {
+			invocation.<OAuthCredentials>getArgument(0).setToken(refreshed);
+			return null;
+		})
+			.when(credentialsManager)
+			.reauthorize(any());
+
+		Token token = apply(Objects.requireNonNull(manager.refreshToken(task)), stored).getToken();
+
+		assertThat(token).isInstanceOfSatisfying(ExpiringToken.class, t -> {
+			assertThat(t.getToken()).isEqualTo("new");
+			assertThat(t.getRefreshToken()).isEqualTo("refresh-new");
+		});
+	}
+
+	@Test
+	public void refreshTokenSkipsValidToken() {
+		var credentials = new OAuthCredentials("test", principal);
+		credentials.setToken(new ExpiringToken("current", "", DateTime.now().plusHours(1), "refresh"));
+		when(credentialsManager.find(principal)).thenReturn(credentials);
+
+		assertThat(manager.refreshToken(task)).isNull();
+		verify(credentialsManager, never()).reauthorize(any());
 	}
 
 	@Test

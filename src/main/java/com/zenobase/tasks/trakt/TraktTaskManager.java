@@ -4,11 +4,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.zenobase.commands.Command;
 import com.zenobase.commands.CompoundCommand;
 import com.zenobase.commands.CreateEventsCommand;
-import com.zenobase.commands.UpdateCredentialsCommand;
 import com.zenobase.commands.UpdateTaskCommand;
 import com.zenobase.models.Event;
 import com.zenobase.models.Identity;
-import com.zenobase.tasks.Credentials;
 import com.zenobase.tasks.OAuthCredentials;
 import com.zenobase.tasks.OAuthTaskManager;
 import com.zenobase.tasks.Task;
@@ -21,7 +19,6 @@ import org.joda.time.DateTimeZone;
 import org.jspecify.annotations.Nullable;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 public class TraktTaskManager extends OAuthTaskManager {
@@ -45,17 +42,12 @@ public class TraktTaskManager extends OAuthTaskManager {
 	}
 
 	private Command execute(TraktTask task, OAuthCredentials credentials) {
-		Token token = credentials.getToken();
-		if (credentials.isExpired()) {
-			reauthorize(credentials);
-		}
-
 		TraktSettingsResult settings = getSettings(credentials);
 		List<Event> events = new ArrayList<>();
 		DateTime after = parseMarker(task.getMarker());
 		addEvents("movies", credentials, task, settings, after, events);
 		addEvents("episodes", credentials, task, settings, after, events);
-		return createCommand(task, credentials, events, Objects.requireNonNull(token));
+		return createCommand(task, events);
 	}
 
 	private TraktSettingsResult getSettings(OAuthCredentials credentials) {
@@ -112,12 +104,7 @@ public class TraktTaskManager extends OAuthTaskManager {
 		return latest != null ? latest.toString() : null;
 	}
 
-	private Command createCommand(
-		TraktTask task,
-		OAuthCredentials credentials,
-		List<Event> events,
-		Token expiredToken
-	) {
+	private Command createCommand(TraktTask task, List<Event> events) {
 		var command = new CompoundCommand(
 			task.getPrincipal(),
 			"ran " + getType() + " task",
@@ -131,14 +118,6 @@ public class TraktTaskManager extends OAuthTaskManager {
 				.set(Task.UNDO, task.getUndoId(), command.getId())
 				.build()
 		);
-		if (!Objects.equals(credentials.getToken(), expiredToken)) {
-			command.add(
-				UpdateCredentialsCommand.builder(credentials)
-					.with(Credentials.CREDENTIALS)
-					.set(OAuthCredentials.TOKEN, expiredToken, credentials.getToken())
-					.build()
-			);
-		}
 		if (!events.isEmpty()) {
 			command.add(new CreateEventsCommand(task.getPrincipal(), task.getBucketId(), events));
 		}

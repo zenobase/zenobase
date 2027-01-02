@@ -37,7 +37,9 @@ public abstract class TaskTestingSupport {
 
 	protected void run(OAuthTaskManager manager, ObjectNode settings) {
 		Task task = manager.newTask(bucketId, principal, settings);
-		print(manager.execute(task, getCredentials()).toJson());
+		OAuthCredentials credentials = getCredentials();
+		manager.refreshToken(credentials);
+		print(manager.execute(task, credentials).toJson());
 	}
 
 	protected void runInApplication(OAuthTaskManager manager, ObjectNode settings) {
