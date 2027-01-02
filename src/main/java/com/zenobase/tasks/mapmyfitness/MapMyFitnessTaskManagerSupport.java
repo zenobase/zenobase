@@ -4,7 +4,6 @@ import com.google.common.collect.Ordering;
 import com.google.common.util.concurrent.RateLimiter;
 import com.zenobase.commands.*;
 import com.zenobase.models.Event;
-import com.zenobase.tasks.Credentials;
 import com.zenobase.tasks.OAuthCredentials;
 import com.zenobase.tasks.OAuthTaskManager;
 import com.zenobase.tasks.RateLimiters;
@@ -16,7 +15,6 @@ import org.joda.time.DateTimeZone;
 import org.jspecify.annotations.Nullable;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 abstract class MapMyFitnessTaskManagerSupport extends OAuthTaskManager {
@@ -51,12 +49,7 @@ abstract class MapMyFitnessTaskManagerSupport extends OAuthTaskManager {
 		return super.send(request, credentials);
 	}
 
-	protected Command createCommand(
-		Task task,
-		OAuthCredentials credentials,
-		List<Event> events,
-		@Nullable Token expiredToken
-	) {
+	protected Command createCommand(Task task, List<Event> events) {
 		var command = new CompoundCommand(
 			task.getPrincipal(),
 			"ran " + getType() + " task",
@@ -70,14 +63,6 @@ abstract class MapMyFitnessTaskManagerSupport extends OAuthTaskManager {
 				.set(Task.UNDO, task.getUndoId(), command.getId())
 				.build()
 		);
-		if (!Objects.equals(credentials.getToken(), expiredToken)) {
-			command.add(
-				UpdateCredentialsCommand.builder(credentials)
-					.with(Credentials.CREDENTIALS)
-					.set(OAuthCredentials.TOKEN, expiredToken, credentials.getToken())
-					.build()
-			);
-		}
 		if (!events.isEmpty()) {
 			command.add(new CreateEventsCommand(task.getPrincipal(), task.getBucketId(), events));
 		}

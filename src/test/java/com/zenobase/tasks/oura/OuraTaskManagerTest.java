@@ -6,7 +6,6 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.zenobase.commands.Command;
-import com.zenobase.commands.UpdateCredentialsCommand;
 import com.zenobase.common.Generator;
 import com.zenobase.json.Nodes;
 import com.zenobase.models.Identity;
@@ -125,18 +124,6 @@ public class OuraTaskManagerTest extends TaskManagerTestSupport {
 		assertThat(events(commands)).isEmpty();
 		assertThat(task.getStatus()).isEqualTo(Status.SUCCESS);
 		assertThat(task.getMarker()).isEqualTo(marker);
-	}
-
-	@Test
-	public void testExpiredTokenIsRefreshed() {
-		expireToken(credentialsManager, credentials);
-		var manager = new OuraStepsTaskManager(credentialsManager);
-		Task task = manager.newTask(Generator.id(), new Identity(), settings());
-		givenResponses(credentialsManager, credentials, successResponse("OuraStepsResultTest.json"));
-
-		Command commands = manager.execute(task, credentials);
-
-		assertThat(commands(commands, UpdateCredentialsCommand.class)).hasSize(1);
 	}
 
 	private ObjectNode settings() {

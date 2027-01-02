@@ -15,7 +15,6 @@ import java.util.Objects;
 import org.joda.time.DateTime;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 public class MapMyFitnessActivitiesTaskManager extends MapMyFitnessTaskManagerSupport {
@@ -39,10 +38,6 @@ public class MapMyFitnessActivitiesTaskManager extends MapMyFitnessTaskManagerSu
 	}
 
 	private Command execute(MapMyFitnessTask task, OAuthCredentials credentials) {
-		Token token = credentials.getToken();
-		if (credentials.isExpired()) {
-			reauthorize(credentials);
-		}
 		UserResult user = getUser(credentials);
 		String path = "/v7.0/workout/";
 		List<Workout> workouts = new ArrayList<>();
@@ -61,7 +56,7 @@ public class MapMyFitnessActivitiesTaskManager extends MapMyFitnessTaskManagerSu
 		}
 		resolveTypes(workouts, credentials);
 		resolveRoutes(workouts, credentials);
-		return createCommand(task, credentials, getEvents(workouts), token);
+		return createCommand(task, getEvents(workouts));
 	}
 
 	private void resolveTypes(Iterable<Workout> workouts, OAuthCredentials credentials) {

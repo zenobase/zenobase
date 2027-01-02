@@ -3,7 +3,6 @@ package com.zenobase.tasks.withings;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.zenobase.commands.Command;
@@ -216,14 +215,11 @@ public class WithingsTaskManagerTest extends TaskManagerTestSupport {
 
 	@Test
 	public void testOAuth1TokenIsReauthorized() {
-		when(credentials.getToken()).thenReturn(new Token("key", "secret"));
 		var manager = new WithingsCardioTaskManager(credentialsManager);
-		Task task = manager.newTask(Generator.id(), new Identity(), Nodes.newObject().put("timezone", TIMEZONE));
-		givenResponses(credentialsManager, credentials, successResponse("WithingsCardioResultTest.json"));
+		assertThat(manager.needsRefresh(credentials)).isFalse();
 
-		manager.execute(task, credentials);
-
-		verify(credentialsManager).reauthorize(credentials);
+		when(credentials.getToken()).thenReturn(new Token("key", "secret"));
+		assertThat(manager.needsRefresh(credentials)).isTrue();
 	}
 
 	private static String daysAgo(int days) {

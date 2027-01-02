@@ -5,7 +5,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.zenobase.commands.Command;
-import com.zenobase.commands.UpdateCredentialsCommand;
 import com.zenobase.common.Generator;
 import com.zenobase.json.Nodes;
 import com.zenobase.models.Event;
@@ -140,17 +139,6 @@ public class MapMyFitnessTaskManagerTest extends TaskManagerTestSupport {
 			);
 		assertThat(events(commands)).isEmpty();
 		assertThat(task.getMarker()).isEqualTo(MARKER);
-	}
-
-	@Test
-	public void testExpiredTokenIsRefreshed() {
-		expireToken(credentialsManager, credentials);
-		var manager = new MapMyFitnessWeightTaskManager(credentialsManager);
-		givenResponses(credentialsManager, credentials, successResponse("UserResultTest.json"));
-
-		Command commands = manager.execute(newTask(manager, MARKER), credentials);
-
-		assertThat(commands(commands, UpdateCredentialsCommand.class)).hasSize(1);
 	}
 
 	private static Task newTask(MapMyFitnessTaskManagerSupport manager, String marker) {

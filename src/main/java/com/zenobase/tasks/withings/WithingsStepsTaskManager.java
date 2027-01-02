@@ -16,7 +16,6 @@ import org.joda.time.LocalDate;
 import org.jspecify.annotations.Nullable;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 public class WithingsStepsTaskManager extends WithingsTaskManagerSupport<WithingsStepsTask> {
@@ -39,7 +38,7 @@ public class WithingsStepsTaskManager extends WithingsTaskManagerSupport<Withing
 	}
 
 	@Override
-	Command safeExecute(WithingsStepsTask task, OAuthCredentials credentials, Token token) {
+	Command safeExecute(WithingsStepsTask task, OAuthCredentials credentials) {
 		OAuthRequest request = createRequest(task);
 		Response response = send(request, credentials);
 		var result = new WithingsStepsResult(
@@ -51,7 +50,7 @@ public class WithingsStepsTaskManager extends WithingsTaskManagerSupport<Withing
 			task.getEnergyUnit()
 		);
 		checkStatus(result, request, credentials);
-		return createCommand(task, credentials, token, result);
+		return createCommand(task, result);
 	}
 
 	private OAuthRequest createRequest(WithingsStepsTask task) {

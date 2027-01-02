@@ -11,6 +11,7 @@ import com.zenobase.models.Identity;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 import java.util.zip.GZIPInputStream;
 import org.jspecify.annotations.Nullable;
 import org.scribe.model.OAuthRequest;
@@ -33,6 +34,34 @@ public abstract class OAuthTaskManager extends TaskManager {
 	public @Nullable Command execute(Task task) {
 		OAuthCredentials credentials = getCredentials(task.getPrincipal());
 		return execute(task, credentials);
+	}
+
+	/**
+	 * Refreshes the token if needed, and returns the command that saves it, or {@code null} if it didn't change. Most
+	 * providers stop accepting the old refresh token, so dispatch the command before doing anything that can fail.
+	 */
+	public @Nullable Command refreshToken(Task task) {
+		return refreshToken(getCredentials(task.getPrincipal()));
+	}
+
+	@Nullable
+	Command refreshToken(OAuthCredentials credentials) {
+		if (!needsRefresh(credentials)) {
+			return null;
+		}
+		Token expiredToken = credentials.getToken();
+		reauthorize(credentials);
+		if (Objects.equals(credentials.getToken(), expiredToken)) {
+			return null;
+		}
+		return UpdateCredentialsCommand.builder(credentials)
+			.with(Credentials.CREDENTIALS)
+			.set(OAuthCredentials.TOKEN, expiredToken, credentials.getToken())
+			.build();
+	}
+
+	protected boolean needsRefresh(OAuthCredentials credentials) {
+		return credentials.isExpired();
 	}
 
 	private OAuthCredentials getCredentials(Identity principal) {

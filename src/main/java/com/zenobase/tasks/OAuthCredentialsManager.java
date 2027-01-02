@@ -108,9 +108,8 @@ public abstract class OAuthCredentialsManager extends CredentialsManager {
 		);
 	}
 
-	public void reauthorize(Credentials credentials) {
-		throw new UnsupportedOperationException();
-	}
+	/** Replaces an expired token. Does nothing by default, for providers whose tokens can't be refreshed. */
+	public void reauthorize(Credentials credentials) {}
 
 	protected Token getAccessToken(OAuthCredentials credentials, String verifier) {
 		return getService(credentials).getAccessToken(

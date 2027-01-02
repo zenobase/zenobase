@@ -14,7 +14,6 @@ import java.util.Objects;
 import org.joda.time.DateTime;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 public class OuraSleepTaskManager extends OuraTaskManagerSupport {
@@ -37,10 +36,6 @@ public class OuraSleepTaskManager extends OuraTaskManagerSupport {
 	}
 
 	private Command execute(OuraSleepTask task, OAuthCredentials credentials) {
-		Token token = credentials.getToken();
-		if (credentials.isExpired()) {
-			reauthorize(credentials);
-		}
 		DateTime begin = Objects.requireNonNull(task.getBegin());
 		DateTime end = DateTime.now(begin.getZone()).plusDays(1);
 		List<Event> events = new ArrayList<>();
@@ -49,6 +44,6 @@ public class OuraSleepTaskManager extends OuraTaskManagerSupport {
 		request.addQuerystringParameter("end_date", end.toLocalDate().toString());
 		Response response = send(request, credentials);
 		events.addAll(new OuraSleepResult(parseObject(response), task.getPrincipal(), task.getTag()).getEvents());
-		return createCommand(task, credentials, events, Objects.requireNonNull(token));
+		return createCommand(task, events);
 	}
 }

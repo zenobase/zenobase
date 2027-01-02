@@ -7,7 +7,6 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.zenobase.commands.Command;
-import com.zenobase.commands.UpdateCredentialsCommand;
 import com.zenobase.common.Generator;
 import com.zenobase.json.Nodes;
 import com.zenobase.models.Identity;
@@ -111,16 +110,6 @@ public class TraktTaskManagerTest extends TaskManagerTestSupport {
 		assertThat(events(commands)).isEmpty();
 		assertThat(updated.getStatus()).isEqualTo(Status.SUCCESS);
 		assertThat(updated.getMarker()).isEqualTo(task.getMarker());
-	}
-
-	@Test
-	public void testExpiredTokenIsRefreshed() {
-		expireToken(credentialsManager, credentials);
-		givenFixtures();
-
-		Command commands = manager.execute(task, credentials);
-
-		assertThat(commands(commands, UpdateCredentialsCommand.class)).hasSize(1);
 	}
 
 	private void givenFixtures() {

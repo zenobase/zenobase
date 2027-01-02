@@ -16,7 +16,6 @@ import org.joda.time.LocalDateTime;
 import org.jspecify.annotations.Nullable;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 public class WithingsSleepTaskManager extends WithingsTaskManagerSupport<WithingsSleepTask> {
@@ -46,7 +45,7 @@ public class WithingsSleepTaskManager extends WithingsTaskManagerSupport<Withing
 	}
 
 	@Override
-	Command safeExecute(WithingsSleepTask task, OAuthCredentials credentials, Token token) {
+	Command safeExecute(WithingsSleepTask task, OAuthCredentials credentials) {
 		var result = new WithingsSleepResult(
 			List.of(),
 			task.getPrincipal(),
@@ -69,7 +68,7 @@ public class WithingsSleepTaskManager extends WithingsTaskManagerSupport<Withing
 			.removeIf(
 				event -> !Objects.requireNonNull(Ordering.natural().max(event.getValues(Event.TIMESTAMP))).isAfter(from)
 			);
-		return createCommand(task, credentials, token, merged);
+		return createCommand(task, merged);
 	}
 
 	/** Withings returns whole sleep periods, which can end before the marker. */

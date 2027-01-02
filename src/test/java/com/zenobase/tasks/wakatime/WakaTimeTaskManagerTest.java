@@ -7,7 +7,6 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.zenobase.commands.Command;
-import com.zenobase.commands.UpdateCredentialsCommand;
 import com.zenobase.common.Generator;
 import com.zenobase.json.Nodes;
 import com.zenobase.models.Event;
@@ -82,17 +81,6 @@ public class WakaTimeTaskManagerTest extends TaskManagerTestSupport {
 		assertThat(queryParam(requests.get(0), "date")).isEqualTo("2020-05-11");
 		assertThat(queryParam(requests.get(1), "date")).isEqualTo("2020-05-29");
 		assertThat(task.getStatus()).isEqualTo(Status.SUCCESS);
-	}
-
-	@Test
-	public void testExpiredTokenIsRefreshed() {
-		expireToken(credentialsManager, credentials);
-		Task task = newTask(NOW);
-		givenResponses(credentialsManager, credentials, noData);
-
-		Command commands = manager.execute(task, credentials);
-
-		assertThat(commands(commands, UpdateCredentialsCommand.class)).hasSize(1);
 	}
 
 	private Task newTask(DateTime marker) {

@@ -10,11 +10,9 @@ import com.zenobase.tasks.Task;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import org.joda.time.DateTime;
 import org.scribe.model.OAuthRequest;
 import org.scribe.model.Response;
-import org.scribe.model.Token;
 import org.scribe.model.Verb;
 
 public class MapMyFitnessWeightTaskManager extends MapMyFitnessTaskManagerSupport {
@@ -37,10 +35,6 @@ public class MapMyFitnessWeightTaskManager extends MapMyFitnessTaskManagerSuppor
 	}
 
 	private Command execute(MapMyFitnessWeightTask task, OAuthCredentials credentials) {
-		Token token = credentials.getToken();
-		if (credentials.isExpired()) {
-			reauthorize(credentials);
-		}
 		UserResult user = getUser(credentials);
 		String path = "/api/0.1/bodymass/";
 		List<Event> events = new ArrayList<>();
@@ -62,6 +56,6 @@ public class MapMyFitnessWeightTaskManager extends MapMyFitnessTaskManagerSuppor
 			events.addAll(result.getEvents());
 			path = result.getNext();
 		}
-		return createCommand(task, credentials, events, Objects.requireNonNull(token));
+		return createCommand(task, events);
 	}
 }
