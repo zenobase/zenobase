@@ -196,7 +196,7 @@ public class Refresh {
 					incomplete.getCredentials().getAuthorizationUrl()
 				);
 				case AccessRefusedException refused -> new Failure(ErrorCode.ACCESS_REFUSED, refused.getMessage());
-				case QuotaException quota -> new Failure(ErrorCode.QUOTA, null);
+				case QuotaException _ -> new Failure(ErrorCode.QUOTA, null);
 				default -> new Failure(
 					ExternalServiceErrors.isTransient(e) ? ErrorCode.UNAVAILABLE : ErrorCode.ERROR,
 					null
